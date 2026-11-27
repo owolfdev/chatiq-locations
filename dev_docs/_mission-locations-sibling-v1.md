@@ -1,7 +1,7 @@
 # Mission: Locations sibling v1 (`chatiq-locations`)
 
-Last updated: 2026-11-14  
-Status: **Sibling live** (pilots + concierge + vision draft + album mapper UX). Next: phone-smoke on-phone process and the foreground server copy.
+Last updated: 2026-11-27  
+Status: **Sibling live** (pilots + concierge + vision draft + album mapper UX + recipe shopping list). Next: ask the Gourmet demo how to make a vanilla cake and confirm each aisle comes from the published map.
 
 Owner: Engineering
 
@@ -21,7 +21,7 @@ Owner: Engineering
 
 ## Resume here (next session)
 
-**Next action (2026-11-13):** Phone-smoke the field-day mapper: install the PWA, sign in with a ChatIQ account, pick a store, switch to the next store. Server extract smoke is still open (Process, leave, reopen, draft in Text/speak). Spec: [`operator-input-and-hosting.md`](./operator-input-and-hosting.md) field day, [`survey-capture-jobs.md`](./survey-capture-jobs.md).
+**Next action (2026-11-27):** Demo-smoke a recipe on Gourmet: ask how to make a vanilla cake and confirm each aisle comes from the published map. Promotion phone-smoke is still open. Spec: ChatIQ `locations-sibling/recipe.ts`. Field-day mapper smoke remains in [`operator-input-and-hosting.md`](./operator-input-and-hosting.md) and [`survey-capture-jobs.md`](./survey-capture-jobs.md).
 
 ChatIQ env: `LOCATIONS_RUNTIME=sibling`, URL, token (Open mapper passes `access_token`). Sibling: `OPENAI_API_KEY`, same service/mapper token.
 
@@ -95,6 +95,17 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 - Requiring complete floor plans before any shopper answer
 
 ## 4) Progress Log
+
+### 2026-11-27 — Recipe answers use the published map
+
+**What changed:** A recipe question on the sibling path ("how to make a vanilla cake") no longer stops at the concierge refusal. ChatIQ plans a short ingredient list, looks each one up with `map.resolve_item`, and prints only that aisle. A miss says it is not on the published map. Promotions are not attached to the recipe reply. Aisle questions still go to the concierge.
+
+**Next:** On the Gourmet demo, ask how to make a vanilla cake. Confirm mapped staples show an aisle and unmapped ones stay honest.
+
+```text
+chatiq-locations: [###################_] ~97% -> Phone-smoke one promotion
+chatiq: [###################_] ~97% -> Demo-smoke a recipe shopping list
+```
 
 ### 2026-11-20 — Promotion can repeat for a demo
 
