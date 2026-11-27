@@ -1,7 +1,7 @@
 # Mission: Locations sibling v1 (`chatiq-locations`)
 
 Last updated: 2026-11-27  
-Status: **Sibling live** (pilots + concierge + vision draft + album mapper UX + recipe shopping list). Next: ask the Gourmet demo how to make a vanilla cake and confirm each aisle comes from the published map.
+Status: **Sibling live** (pilots + concierge + vision draft + album mapper UX + recipe shopping list + aisle-sign What's here). Next: on a phone, read one aisle sign into a blank aisle and save it.
 
 Owner: Engineering
 
@@ -21,7 +21,7 @@ Owner: Engineering
 
 ## Resume here (next session)
 
-**Next action (2026-11-27):** Demo-smoke a recipe on Gourmet: ask how to make a vanilla cake and confirm each aisle comes from the published map. Promotion phone-smoke is still open. Spec: ChatIQ `locations-sibling/recipe.ts`. Field-day mapper smoke remains in [`operator-input-and-hosting.md`](./operator-input-and-hosting.md) and [`survey-capture-jobs.md`](./survey-capture-jobs.md).
+**Next action (2026-11-27):** Phone-smoke an aisle sign: blank aisle, Read aisle sign, confirm the number and What's here list, Save zone, then ask the bot for one word on the sign. Recipe demo-smoke and promotion phone-smoke are still open.
 
 ChatIQ env: `LOCATIONS_RUNTIME=sibling`, URL, token (Open mapper passes `access_token`). Sibling: `OPENAI_API_KEY`, same service/mapper token.
 
@@ -95,6 +95,17 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 - Requiring complete floor plans before any shopper answer
 
 ## 4) Progress Log
+
+### 2026-11-27 — Aisle sign fills What's here
+
+**What changed:** What's here stays a text area you can edit. Add or Replace writes into that same list, the same choice the product list uses. Read aisle sign sends one photo of the hanging sign, fills the aisle number, and adds or replaces the list. Save zone publishes it. Shelf photo Process is unchanged and still drafts product rows.
+
+**Next:** On a phone, photograph one aisle sign into a blank aisle, save it, and ask the bot for a word on that sign.
+
+```text
+chatiq-locations: [###################_] ~97% -> Phone-smoke one aisle sign
+chatiq: [###################_] ~97% -> Demo-smoke a recipe shopping list
+```
 
 ### 2026-11-27 — Recipe answers use the published map
 

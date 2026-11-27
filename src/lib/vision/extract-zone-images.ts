@@ -3,6 +3,7 @@
  * Adapted from ChatIQ `src/lib/locations/extract-zone-scan.ts`.
  */
 
+import { normalizeAisleSignReading, type AisleSignReading } from "@/lib/zones/summary-lines";
 import {
   getMergeExtractionSystemPrompt,
   getSingleImageExtractionSystemPrompt,
@@ -536,6 +537,29 @@ export async function extractZoneImages(
   });
 
   return { merged, extraction_failures, draftText };
+}
+
+const AISLE_SIGN_PROMPT = [
+  "You read one grocery aisle sign, the hanging label at the end of an aisle.",
+  "Return only JSON: {\"aisle_number\":string|null,\"entries\":string[]}.",
+  "aisle_number is the aisle identity printed on the sign, such as \"5\" or \"12B\". Null when no aisle number is visible.",
+  "entries are the distinct items or categories printed on the sign, in reading order, as short grocery words.",
+  "Do not invent anything that is not on the sign. Do not include the aisle number as an entry.",
+  "Skip prices, arrows, barcodes, and store slogans.",
+].join(" ");
+
+/** One aisle-sign photo → aisle number plus the words printed on the sign. */
+export async function readAisleSignImage(imageUrl: string): Promise<AisleSignReading> {
+  const parsed = await requestStructuredJson({
+    systemPrompt: AISLE_SIGN_PROMPT,
+    userContent: [
+      { type: "text", text: "Read this aisle sign." },
+      { type: "image_url", image_url: { url: imageUrl } },
+    ],
+    maxCompletionTokens: 800,
+    errorPrefix: "Aisle sign read failed",
+  });
+  return normalizeAisleSignReading(parsed);
 }
 
 export async function fileToDataUrl(file: File): Promise<string> {

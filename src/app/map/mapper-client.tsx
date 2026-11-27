@@ -30,8 +30,14 @@ import {
 import { PlaceNav } from "@/components/place-nav";
 import { MapperStatus } from "@/components/mapper-status";
 import { readMapperToken } from "@/lib/survey/mapper-token-client";
+import { holdScreenAwake } from "@/lib/survey/screen-awake";
 import { compressImageForUpload } from "@/lib/vision/compress-image-client";
 import { MAX_PROCESS_PHOTOS } from "@/lib/vision/constants";
+import {
+  applySummaryEntries,
+  splitSummaryEntries,
+  type SummaryMode,
+} from "@/lib/zones/summary-lines";
 import type { ZoneItemRow, ZoneListRow } from "@/lib/supabase/store";
 
 type ProcessPhotosApiResult =
@@ -150,6 +156,10 @@ export function MapperClient(props: Props) {
   const [inspectId, setInspectId] = useState<string | null>(null);
   const [inspectItems, setInspectItems] = useState<ZoneItemRow[]>([]);
   const [addItemName, setAddItemName] = useState("");
+  const [summaryInput, setSummaryInput] = useState("");
+  const [summaryMode, setSummaryMode] = useState<SummaryMode>("append");
+  const [signBusy, setSignBusy] = useState(false);
+  const signInputRef = useRef<HTMLInputElement>(null);
   const [saveMode, setSaveMode] = useState<"append" | "replace">("append");
   const [extractProgress, setExtractProgress] = useState<ExtractProgress | null>(
     null
@@ -587,6 +597,77 @@ export function MapperClient(props: Props) {
     });
   }
 
+  function onApplySummaryInput() {
+    const incoming = splitSummaryEntries(summaryInput);
+    if (incoming.length === 0) {
+      setError("Enter one or more items for What's here");
+      return;
+    }
+    setZoneSummary((current) => applySummaryEntries(current, incoming, summaryMode));
+    setSummaryInput("");
+    setError(null);
+    setStatus(
+      summaryMode === "replace"
+        ? "What's here replaced. Save zone to publish."
+        : "Added to What's here. Save zone to publish."
+    );
+  }
+
+  async function onAisleSignPhoto(file: File) {
+    setError(null);
+    setSignBusy(true);
+    const wake = holdScreenAwake();
+    setStatus("Reading the aisle sign…");
+    try {
+      const compressed = await compressImageForUpload(file);
+      const formData = new FormData();
+      formData.set("place_id", props.placeId);
+      formData.append("photos", compressed);
+      const response = await fetch("/api/map/read-aisle-sign", {
+        method: "POST",
+        body: formData,
+      });
+      let res: {
+        ok: boolean;
+        error?: string;
+        aisle_label?: string | null;
+        entries?: string[];
+      };
+      try {
+        res = (await response.json()) as typeof res;
+      } catch {
+        setError(`Sign read failed (${response.status}). Try the photo again.`);
+        return;
+      }
+      if (!res.ok) {
+        setError(res.error || "Could not read that aisle sign.");
+        setStatus(null);
+        return;
+      }
+      const entries = Array.isArray(res.entries) ? res.entries : [];
+      if (res.aisle_label) setZoneLabel(res.aisle_label);
+      if (entries.length > 0) {
+        setZoneSummary((current) =>
+          applySummaryEntries(current, entries, summaryMode)
+        );
+      }
+      const aisleBit = res.aisle_label ? `Aisle ${res.aisle_label}` : "No aisle number";
+      const listBit =
+        entries.length === 1 ? "1 entry" : `${entries.length} entries`;
+      const modeBit = summaryMode === "replace" ? "replaced" : "added";
+      setStatus(
+        `Sign read · ${aisleBit} · ${listBit} ${modeBit}. Review What's here, then Save zone.`
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not read that aisle sign.");
+      setStatus(null);
+    } finally {
+      wake.release();
+      setSignBusy(false);
+      if (signInputRef.current) signInputRef.current.value = "";
+    }
+  }
+
   function onAddItem() {
     if (!inspectId || !addItemName.trim()) return;
     startTransition(async () => {
@@ -803,12 +884,82 @@ export function MapperClient(props: Props) {
           <textarea
             value={zoneSummary}
             onChange={(e) => setZoneSummary(e.target.value)}
-            placeholder="beer, craft beer"
+            placeholder={"flour\nsugar\ncoffee\ntea"}
             aria-label="What is in this area"
-            rows={2}
+            rows={4}
             style={{ ...input, width: "100%", marginTop: 6, resize: "vertical" }}
           />
         </label>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 12,
+            marginTop: 8,
+            fontSize: 15,
+            alignItems: "center",
+          }}
+        >
+          <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <input
+              type="radio"
+              name="summaryMode"
+              checked={summaryMode === "append"}
+              onChange={() => setSummaryMode("append")}
+            />
+            Add to what's here
+          </label>
+          <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <input
+              type="radio"
+              name="summaryMode"
+              checked={summaryMode === "replace"}
+              onChange={() => setSummaryMode("replace")}
+            />
+            Replace what's here
+          </label>
+        </div>
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+          <input
+            value={summaryInput}
+            onChange={(e) => setSummaryInput(e.target.value)}
+            placeholder="flour, sugar, coffee, tea"
+            aria-label="Add what's here items"
+            style={{ ...input, flex: 1 }}
+          />
+          <button
+            type="button"
+            onClick={onApplySummaryInput}
+            disabled={pending || signBusy}
+            style={primaryBtn}
+          >
+            {summaryMode === "replace" ? "Replace" : "Add"}
+          </button>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+          <input
+            ref={signInputRef}
+            type="file"
+            accept="image/*"
+            aria-label="Aisle sign photo"
+            style={{ display: "none" }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void onAisleSignPhoto(file);
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => signInputRef.current?.click()}
+            disabled={pending || signBusy}
+            style={secondaryBtn}
+          >
+            {signBusy ? "Reading sign…" : "Read aisle sign"}
+          </button>
+        </div>
+        <p style={hint}>
+          Add or Replace updates this list. A sign photo fills the aisle number and this list the same way. Save zone publishes it.
+        </p>
         <label style={{ ...label, marginTop: 10 }}>
           How to find it
           <textarea
@@ -847,7 +998,7 @@ export function MapperClient(props: Props) {
           </button>
         </div>
         <p style={hint}>
-          Save zone publishes what's here and how to find it. A shopper can ask for something in the summary, or ask where the area is. Add or Replace publishes the products.
+          Save zone publishes what's here and how to find it. A shopper can ask for something in the summary, or ask where the area is. Add or Replace under Text / speak publishes the products.
         </p>
       </section>
 
