@@ -19,20 +19,15 @@ import {
   removeZoneItem,
   renameZone,
   setZoneItems,
+  setZoneLocation,
   upsertZone,
   type ZoneItemInput,
   type ZoneItemRow,
   type ZoneListRow,
+  type ZoneLocation,
 } from "@/lib/supabase/store";
 
 export type { ProcessPhotosResult };
-
-export type MapperPose = {
-  heading_deg: number | null;
-  latitude: number | null;
-  longitude: number | null;
-  accuracy_m: number | null;
-};
 
 export type ApplyTextResult =
   | {
@@ -101,7 +96,6 @@ export async function applyMapperText(input: {
   /** append (default) or replace all items in the target zone */
   mode?: "append" | "replace";
   publish?: boolean;
-  pose?: MapperPose | null;
 }): Promise<ApplyTextResult> {
   try {
     const denied = await guardPlace(input.place_id);
@@ -117,32 +111,12 @@ export async function applyMapperText(input: {
 
     const { place, layout_version_id } = await loadPlaceTeam(input.place_id);
 
-    const poseNote = input.pose
-      ? [
-          input.pose.heading_deg != null
-            ? `heading=${Math.round(input.pose.heading_deg)}°`
-            : null,
-          input.pose.latitude != null && input.pose.longitude != null
-            ? `lat=${input.pose.latitude.toFixed(5)},lng=${input.pose.longitude.toFixed(5)}`
-            : null,
-          input.pose.accuracy_m != null
-            ? `acc=${Math.round(input.pose.accuracy_m)}m`
-            : null,
-        ]
-          .filter(Boolean)
-          .join("; ")
-      : "";
-
-    const placement_note = [normalized.layout_note, poseNote || null]
-      .filter(Boolean)
-      .join(" | ");
-
     const zone = await upsertZone({
       team_id: place.team_id,
       layout_version_id,
       zone_type: normalized.zone_type,
       zone_label: normalized.zone_label,
-      placement_note: placement_note || null,
+      ...(normalized.layout_note ? { placement_note: normalized.layout_note } : {}),
     });
 
     const mode = input.mode === "replace" ? "replace" : "append";
@@ -163,7 +137,7 @@ export async function applyMapperText(input: {
     let published = false;
     if (
       input.publish !== false &&
-      (mode === "replace" || normalized.items.length > 0 || placement_note)
+      (mode === "replace" || normalized.items.length > 0 || normalized.layout_note)
     ) {
       await publishZone({ team_id: place.team_id, zone_id: zone.id });
       published = true;
@@ -354,6 +328,8 @@ export async function saveMapperZone(input: {
   zone_description?: string | null;
   /** Directions for finding this area. Empty clears them. */
   near_landmark?: string | null;
+  /** Captured while standing in the aisle. Omit to leave a stored pin unchanged. */
+  location?: ZoneLocation | null;
 }): Promise<
   | {
       ok: true;
@@ -373,6 +349,7 @@ export async function saveMapperZone(input: {
       zone_label: input.zone_label,
       zone_description: input.zone_description ?? "",
       near_landmark: input.near_landmark ?? "",
+      location: input.location,
     });
     await publishZone({ team_id: place.team_id, zone_id: zone.id });
     const { zones } = await listZonesForPlace(input.place_id);
@@ -389,6 +366,46 @@ export async function saveMapperZone(input: {
     return {
       ok: false,
       error: e instanceof Error ? e.message : "Save zone failed",
+    };
+  }
+}
+
+/** Write the phone's current fix onto an existing zone. Does not use a later publish location. */
+export async function captureMapperZoneLocation(input: {
+  place_id: string;
+  zone_id: string;
+  latitude: number;
+  longitude: number;
+  accuracy_m: number | null;
+}): Promise<
+  | { ok: true; zones: ZoneListRow[] }
+  | { ok: false; error: string }
+> {
+  try {
+    const denied = await guardPlace(input.place_id);
+    if (denied) return { ok: false, error: denied };
+    const zoneDenied = await guardZone(input.zone_id);
+    if (zoneDenied) return { ok: false, error: zoneDenied };
+    if (!Number.isFinite(input.latitude) || !Number.isFinite(input.longitude)) {
+      return { ok: false, error: "No GPS fix to capture" };
+    }
+    const place = await getPlace(input.place_id);
+    const zone = await setZoneLocation({
+      team_id: place.team_id,
+      zone_id: input.zone_id,
+      location: {
+        latitude: input.latitude,
+        longitude: input.longitude,
+        accuracy_m: input.accuracy_m,
+      },
+    });
+    await publishZone({ team_id: place.team_id, zone_id: zone.id });
+    const { zones } = await listZonesForPlace(input.place_id);
+    return { ok: true, zones };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Could not save the location",
     };
   }
 }

@@ -44,6 +44,15 @@ export type PlaceRow = {
 const PLACE_COLUMNS =
   "id, team_id, primary_bot_id, name, address, phone, website, contact, notes, is_active";
 
+const ZONE_COLUMNS =
+  "id, team_id, place_id, layout_version_id, zone_type, zone_label, zone_description, near_landmark, placement_note, latitude, longitude, location_accuracy_m, is_active";
+
+export type ZoneLocation = {
+  latitude: number;
+  longitude: number;
+  accuracy_m: number | null;
+};
+
 export type ZoneRow = {
   id: string;
   team_id: string;
@@ -54,6 +63,9 @@ export type ZoneRow = {
   zone_description: string | null;
   near_landmark: string | null;
   placement_note: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  location_accuracy_m: number | null;
   is_active: boolean;
 };
 
@@ -437,7 +449,7 @@ export async function getZone(zone_id: string): Promise<ZoneRow | null> {
   const { data, error } = await supabase
     .from(LOCATIONS_TABLES.zones)
     .select(
-      "id, team_id, place_id, layout_version_id, zone_type, zone_label, zone_description, near_landmark, placement_note, is_active"
+      ZONE_COLUMNS
     )
     .eq("id", zone_id)
     .maybeSingle();
@@ -588,6 +600,8 @@ export async function upsertZone(input: {
   zone_description?: string | null;
   near_landmark?: string | null;
   placement_note?: string | null;
+  /** Set to write a captured pin. Omit to leave the stored pin unchanged. */
+  location?: ZoneLocation | null;
 }): Promise<ZoneRow> {
   const supabase = client();
   const { data: layout, error: layoutError } = await supabase
@@ -611,7 +625,7 @@ export async function upsertZone(input: {
   const { data: existing } = await supabase
     .from(LOCATIONS_TABLES.zones)
     .select(
-      "id, team_id, place_id, layout_version_id, zone_type, zone_label, zone_description, near_landmark, placement_note, is_active"
+      ZONE_COLUMNS
     )
     .eq("layout_version_id", input.layout_version_id)
     .eq("zone_type", zoneType)
@@ -620,7 +634,7 @@ export async function upsertZone(input: {
     .maybeSingle();
 
   if (existing) {
-    const patch: Record<string, string | null> = {
+    const patch: Record<string, string | number | null> = {
       updated_at: new Date().toISOString(),
     };
     if (input.zone_description !== undefined) {
@@ -632,12 +646,17 @@ export async function upsertZone(input: {
     if (input.placement_note !== undefined) {
       patch.placement_note = input.placement_note?.trim() || null;
     }
+    if (input.location !== undefined) {
+      patch.latitude = input.location?.latitude ?? null;
+      patch.longitude = input.location?.longitude ?? null;
+      patch.location_accuracy_m = input.location?.accuracy_m ?? null;
+    }
     const { data, error } = await supabase
       .from(LOCATIONS_TABLES.zones)
       .update(patch)
       .eq("id", existing.id)
       .select(
-        "id, team_id, place_id, layout_version_id, zone_type, zone_label, zone_description, near_landmark, placement_note, is_active"
+        ZONE_COLUMNS
       )
       .single();
     if (error || !data) {
@@ -660,9 +679,12 @@ export async function upsertZone(input: {
       zone_description: input.zone_description?.trim() || null,
       near_landmark: input.near_landmark?.trim() || null,
       placement_note: input.placement_note?.trim() || null,
+      latitude: input.location?.latitude ?? null,
+      longitude: input.location?.longitude ?? null,
+      location_accuracy_m: input.location?.accuracy_m ?? null,
     })
     .select(
-      "id, team_id, place_id, layout_version_id, zone_type, zone_label, zone_description, near_landmark, placement_note, is_active"
+      ZONE_COLUMNS
     )
     .single();
 
@@ -671,6 +693,33 @@ export async function upsertZone(input: {
       error?.message || "Failed to create zone",
       "ZONE_CREATE_FAILED"
     );
+  }
+  return data as ZoneRow;
+}
+
+export async function setZoneLocation(input: {
+  team_id: string;
+  zone_id: string;
+  location: ZoneLocation;
+}): Promise<ZoneRow> {
+  const supabase = client();
+  const { data, error } = await supabase
+    .from(LOCATIONS_TABLES.zones)
+    .update({
+      latitude: input.location.latitude,
+      longitude: input.location.longitude,
+      location_accuracy_m: input.location.accuracy_m,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", input.zone_id)
+    .eq("team_id", input.team_id)
+    .select(ZONE_COLUMNS)
+    .maybeSingle();
+  if (error) {
+    throw new LocationsStoreError(error.message, "ZONE_LOCATION_FAILED");
+  }
+  if (!data) {
+    throw new LocationsStoreError("Zone not found", "ZONE_NOT_FOUND");
   }
   return data as ZoneRow;
 }
@@ -695,7 +744,7 @@ export async function renameZone(input: {
   const { data: existing, error: getError } = await supabase
     .from(LOCATIONS_TABLES.zones)
     .select(
-      "id, team_id, place_id, layout_version_id, zone_type, zone_label, zone_description, near_landmark, placement_note, is_active"
+      ZONE_COLUMNS
     )
     .eq("id", input.zone_id)
     .maybeSingle();
@@ -731,7 +780,7 @@ export async function renameZone(input: {
     })
     .eq("id", input.zone_id)
     .select(
-      "id, team_id, place_id, layout_version_id, zone_type, zone_label, zone_description, near_landmark, placement_note, is_active"
+      ZONE_COLUMNS
     )
     .single();
   if (error || !data) {
@@ -856,7 +905,7 @@ export async function publishZone(input: {
   const { data: zone, error: zoneError } = await supabase
     .from(LOCATIONS_TABLES.zones)
     .select(
-      "id, team_id, place_id, layout_version_id, zone_type, zone_label, zone_description, near_landmark, placement_note"
+ZONE_COLUMNS
     )
     .eq("id", input.zone_id)
     .maybeSingle();
@@ -889,6 +938,9 @@ export async function publishZone(input: {
     title,
     zone.zone_description ? `Description: ${zone.zone_description}` : null,
     zone.near_landmark ? `Near: ${zone.near_landmark}` : null,
+    zone.latitude != null && zone.longitude != null
+      ? `Location: ${Number(zone.latitude).toFixed(5)}, ${Number(zone.longitude).toFixed(5)}`
+      : null,
     zone.placement_note ? `Note: ${zone.placement_note}` : null,
     items && items.length > 0 ? `Items:\n${itemLines}` : "Items: (none)",
   ]
@@ -960,7 +1012,7 @@ export async function listZonesForPlace(place_id: string): Promise<{
   const { data: zones, error } = await supabase
     .from(LOCATIONS_TABLES.zones)
     .select(
-      "id, team_id, place_id, layout_version_id, zone_type, zone_label, zone_description, near_landmark, placement_note, is_active"
+      ZONE_COLUMNS
     )
     .eq("layout_version_id", layout.id)
     .eq("is_active", true)

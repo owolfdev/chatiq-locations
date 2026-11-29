@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useTransition,
@@ -21,7 +20,7 @@ import {
   removeMapperItem,
   renameMapperZone,
   saveMapperZone,
-  type MapperPose,
+  captureMapperZoneLocation,
 } from "./actions";
 import {
   ImagesCard,
@@ -145,6 +144,11 @@ export function MapperClient(props: Props) {
   const [zoneLabel, setZoneLabel] = useState("");
   const [zoneSummary, setZoneSummary] = useState("");
   const [zoneNote, setZoneNote] = useState("");
+  const [zoneLocation, setZoneLocation] = useState<{
+    latitude: number;
+    longitude: number;
+    accuracy_m: number | null;
+  } | null>(null);
   const [coords, setCoords] = useState<{
     lat: number;
     lng: number;
@@ -186,16 +190,6 @@ export function MapperClient(props: Props) {
     readMapperToken();
   }, []);
 
-  const pose: MapperPose = useMemo(
-    () => ({
-      heading_deg: null,
-      latitude: coords?.lat ?? null,
-      longitude: coords?.lng ?? null,
-      accuracy_m: coords?.accuracy ?? null,
-    }),
-    [coords]
-  );
-
   useEffect(() => {
     if (!navigator.geolocation) {
       setPoseError("Geolocation unavailable");
@@ -226,6 +220,15 @@ export function MapperClient(props: Props) {
     setZoneLabel(z.zone_label);
     setZoneSummary(z.zone_description || "");
     setZoneNote(z.near_landmark || "");
+    setZoneLocation(
+      z.latitude != null && z.longitude != null
+        ? {
+            latitude: z.latitude,
+            longitude: z.longitude,
+            accuracy_m: z.location_accuracy_m,
+          }
+        : null
+    );
     setInspectId(z.id);
     setStatus(`Active zone · ${z.zone_type} ${z.zone_label}`);
     setError(null);
@@ -251,7 +254,6 @@ export function MapperClient(props: Props) {
         sticky_zone_label: zoneLabel.trim(),
         mode: saveMode,
         publish: true,
-        pose,
       });
       if (!res.ok) {
         setError(res.error);
@@ -269,7 +271,40 @@ export function MapperClient(props: Props) {
       );
       setInspectId(res.zone.id);
     });
-  }, [text, zoneType, zoneLabel, saveMode, pose, props.placeId]);
+  }, [text, zoneType, zoneLabel, saveMode, props.placeId]);
+
+  function onCaptureLocation() {
+    if (!coords) {
+      setError(poseError || "Waiting for a GPS fix");
+      return;
+    }
+    const fix = {
+      latitude: coords.lat,
+      longitude: coords.lng,
+      accuracy_m: coords.accuracy,
+    };
+    setZoneLocation(fix);
+    setError(null);
+    if (!activeZoneId) {
+      setStatus("Location captured. Save zone to keep it on this aisle.");
+      return;
+    }
+    startTransition(async () => {
+      const res = await captureMapperZoneLocation({
+        place_id: props.placeId,
+        zone_id: activeZoneId,
+        latitude: fix.latitude,
+        longitude: fix.longitude,
+        accuracy_m: fix.accuracy_m,
+      });
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setZones(res.zones);
+      setStatus("Location saved on this zone. Later publishing will not move it.");
+    });
+  }
 
   function onSaveZone() {
     if (!zoneLabel.trim()) {
@@ -283,6 +318,7 @@ export function MapperClient(props: Props) {
         zone_label: zoneLabel.trim(),
         zone_description: zoneSummary,
         near_landmark: zoneNote,
+        ...(zoneLocation ? { location: zoneLocation } : {}),
       });
       if (!res.ok) {
         setError(res.error);
@@ -797,13 +833,14 @@ export function MapperClient(props: Props) {
 
       <section style={card}>
         <div style={{ fontSize: 15, lineHeight: 1.5, color: "#555" }}>
+          Phone now:{" "}
           {coords
             ? `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}` +
               (coords.accuracy != null ? ` ±${Math.round(coords.accuracy)}m` : "")
             : poseError || "Waiting for GPS…"}
         </div>
         <div style={{ color: "#888", fontSize: 14, marginTop: 4 }}>
-          Optional — capture never blocked if missing
+          Capture the zone location while you are standing in the aisle. Publishing later does not move it.
         </div>
       </section>
 
@@ -834,6 +871,7 @@ export function MapperClient(props: Props) {
                 setActiveZoneId(null);
                 setZoneSummary("");
                 setZoneNote("");
+                setZoneLocation(null);
                 setInspectId(null);
                 setInspectItems([]);
                 return;
@@ -878,6 +916,25 @@ export function MapperClient(props: Props) {
             placeholder="9 or Frozen foods"
             style={{ ...input, flex: 1 }}
           />
+        </div>
+        <div style={{ marginTop: 10 }}>
+          <div style={{ fontSize: 15, color: "#333" }}>
+            Zone location:{" "}
+            {zoneLocation
+              ? `${zoneLocation.latitude.toFixed(5)}, ${zoneLocation.longitude.toFixed(5)}` +
+                (zoneLocation.accuracy_m != null
+                  ? ` ±${Math.round(zoneLocation.accuracy_m)}m`
+                  : "")
+              : "Not captured"}
+          </div>
+          <button
+            type="button"
+            onClick={onCaptureLocation}
+            disabled={pending || !coords}
+            style={{ ...secondaryBtn, marginTop: 8 }}
+          >
+            Capture location
+          </button>
         </div>
         <label style={{ ...label, marginTop: 10 }}>
           What's here

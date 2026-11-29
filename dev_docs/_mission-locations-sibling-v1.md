@@ -1,7 +1,7 @@
 # Mission: Locations sibling v1 (`chatiq-locations`)
 
-Last updated: 2026-11-27  
-Status: **Sibling live** (pilots + concierge + vision draft + album mapper UX + recipe shopping list + aisle-sign What's here). Next: on a phone, read one aisle sign into a blank aisle and save it.
+Last updated: 2026-11-30  
+Status: **Sibling live** (pilots + concierge + vision draft + album mapper UX + recipe shopping list + aisle-sign What's here + manual zone GPS). Next: capture a zone location while standing in the aisle, then publish the aisle text from somewhere else and confirm the pin did not move.
 
 Owner: Engineering
 
@@ -95,6 +95,16 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 - Requiring complete floor plans before any shopper answer
 
 ## 4) Progress Log
+
+### 2026-11-30 — Zone location is a manual capture
+
+**What changed:** A zone keeps a GPS pin only when the mapper taps Capture location while standing there. Save zone can store a pin captured before the zone existed. Publishing text later does not write the phone's new position onto the zone.
+
+**Next:** Apply `supabase/migrations/20261130000000_zone_location.sql`, then capture a pin in an aisle and publish the text from somewhere else.
+
+```text
+chatiq-locations: [###################_] ~97% -> Apply zone-location migration and phone-smoke the pin
+```
 
 ### 2026-11-27 — Aisle sign fills What's here
 
