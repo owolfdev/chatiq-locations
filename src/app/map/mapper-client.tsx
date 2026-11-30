@@ -164,6 +164,7 @@ export function MapperClient(props: Props) {
   const [summaryMode, setSummaryMode] = useState<SummaryMode>("append");
   const [signBusy, setSignBusy] = useState(false);
   const signInputRef = useRef<HTMLInputElement>(null);
+  const zoneLabelRef = useRef<HTMLInputElement>(null);
   const [saveMode, setSaveMode] = useState<"append" | "replace">("append");
   const [extractProgress, setExtractProgress] = useState<ExtractProgress | null>(
     null
@@ -266,6 +267,32 @@ export function MapperClient(props: Props) {
     setInspectId(z.id);
     setStatus(`Active zone · ${z.zone_type} ${z.zone_label}`);
     setError(null);
+  }
+
+  function startNewZone() {
+    const hasDraft = Boolean(
+      activeZoneId ||
+        zoneLabel.trim() ||
+        zoneSummary.trim() ||
+        zoneNote.trim() ||
+        zoneLocation ||
+        summaryInput.trim()
+    );
+    if (hasDraft && !window.confirm("Start a new zone? This form will be cleared.")) {
+      return;
+    }
+    setActiveZoneId(null);
+    setZoneType("aisle");
+    setZoneLabel("");
+    setZoneSummary("");
+    setZoneNote("");
+    setZoneLocation(null);
+    setInspectId(null);
+    setInspectItems([]);
+    setSummaryInput("");
+    setError(null);
+    setStatus("New zone. Choose a type and a label, then Create zone.");
+    zoneLabelRef.current?.focus();
   }
 
   const submitText = useCallback(() => {
@@ -908,21 +935,40 @@ export function MapperClient(props: Props) {
 
       <section style={card}>
         <label style={label}>Active zone</label>
-        {zoneReady ? (
-          <p
-            style={{
-              margin: "0 0 10px",
-              fontSize: "1.35rem",
-              fontWeight: 700,
-              lineHeight: 1.2,
-            }}
-          >
-            {zoneType} {zoneLabel}
-          </p>
+        {activeZoneId ? (
+          <div style={{ marginBottom: 10 }}>
+            <p
+              style={{
+                margin: 0,
+                fontSize: "1.35rem",
+                fontWeight: 700,
+                lineHeight: 1.2,
+              }}
+            >
+              {zoneType} {zoneLabel}
+            </p>
+            <p style={{ ...hint, marginTop: 4 }}>
+              Editing this zone. New zone clears the form and starts another one.
+            </p>
+          </div>
         ) : (
-          <p style={{ ...hint, marginTop: 0, marginBottom: 10 }}>
-            No zone selected — pick one below or type a new label and Save.
-          </p>
+          <div style={{ marginBottom: 10 }}>
+            <p
+              style={{
+                margin: 0,
+                fontSize: "1.35rem",
+                fontWeight: 700,
+                lineHeight: 1.2,
+              }}
+            >
+              New zone
+            </p>
+            <p style={{ ...hint, marginTop: 4 }}>
+              {zoneReady
+                ? `${zoneType} ${zoneLabel.trim()} will be created when you tap Create zone.`
+                : "Choose a type and a label, then Create zone. This does not change a zone already in the list."}
+            </p>
+          </div>
         )}
         <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
           <select
@@ -930,12 +976,7 @@ export function MapperClient(props: Props) {
             onChange={(e) => {
               const id = e.target.value;
               if (!id) {
-                setActiveZoneId(null);
-                setZoneSummary("");
-                setZoneNote("");
-                setZoneLocation(null);
-                setInspectId(null);
-                setInspectItems([]);
+                startNewZone();
                 return;
               }
               const z = zones.find((row) => row.id === id);
@@ -953,6 +994,14 @@ export function MapperClient(props: Props) {
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            onClick={startNewZone}
+            disabled={locked}
+            style={primaryBtn}
+          >
+            New zone
+          </button>
           <button
             type="button"
             onClick={() => void reloadZones()}
@@ -973,9 +1022,11 @@ export function MapperClient(props: Props) {
             <option value="shelf">shelf</option>
           </select>
           <input
+            ref={zoneLabelRef}
             value={zoneLabel}
             onChange={(e) => setZoneLabel(e.target.value)}
             placeholder="9 or Frozen foods"
+            aria-label="Zone label"
             style={{ ...input, flex: 1 }}
           />
         </div>
@@ -1098,7 +1149,13 @@ export function MapperClient(props: Props) {
             aria-busy={busy === "save-zone"}
             style={primaryBtn}
           >
-            {busy === "save-zone" ? "Saving zone…" : "Save zone"}
+            {busy === "save-zone"
+              ? activeZoneId
+                ? "Saving zone…"
+                : "Creating…"
+              : activeZoneId
+                ? "Save zone"
+                : "Create zone"}
           </button>
           <button
             type="button"
