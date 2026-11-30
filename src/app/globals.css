@@ -33,6 +33,22 @@ a {
   animation: mapper-pulse 1.2s ease-in-out infinite;
 }
 
+@keyframes mapper-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.mapper-spin {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 5px solid #e6e6e6;
+  border-top-color: #111;
+  animation: mapper-spin 0.7s linear infinite;
+}
+
 code {
   font-size: 0.9em;
   background: #eee;

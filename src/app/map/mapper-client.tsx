@@ -375,7 +375,7 @@ export function MapperClient(props: Props) {
       setError("Enter a zone type and label");
       return;
     }
-    runBusy("save-zone", "Saving zone…", async () => {
+    runBusy("save-zone", activeZoneId ? "Saving zone…" : "Creating zone…", async () => {
       const res = await saveMapperZone({
         place_id: props.placeId,
         zone_type: zoneType,
@@ -867,6 +867,11 @@ export function MapperClient(props: Props) {
 
   const inspectZone = zones.find((z) => z.id === inspectId) || null;
   const locked = Boolean(busy) || pending;
+  const showWorking = Boolean(signBusy || busy || extractProgress);
+  const workingTitle =
+    extractProgress?.label ||
+    status ||
+    (signBusy ? "Reading the sign…" : "Working…");
 
   if (leaving) {
     return <MapperStatus title={leaving.title} detail={leaving.detail} />;
@@ -935,101 +940,114 @@ export function MapperClient(props: Props) {
 
       <section style={card}>
         <label style={label}>Active zone</label>
-        {activeZoneId ? (
-          <div style={{ marginBottom: 10 }}>
-            <p
-              style={{
-                margin: 0,
-                fontSize: "1.35rem",
-                fontWeight: 700,
-                lineHeight: 1.2,
-              }}
-            >
-              {zoneType} {zoneLabel}
-            </p>
-            <p style={{ ...hint, marginTop: 4 }}>
-              Editing this zone. New zone clears the form and starts another one.
-            </p>
+        <p style={{ ...hint, marginTop: 0 }}>
+          New zone, read the sign, then create it.
+        </p>
+
+        <div style={stepBlock}>
+          <div style={stepHead}>
+            <span style={stepNum}>1</span>
+            <span>New zone</span>
           </div>
-        ) : (
-          <div style={{ marginBottom: 10 }}>
-            <p
-              style={{
-                margin: 0,
-                fontSize: "1.35rem",
-                fontWeight: 700,
-                lineHeight: 1.2,
-              }}
-            >
-              New zone
+          {activeZoneId ? (
+            <p style={{ margin: "0 0 8px", fontSize: "1.2rem", fontWeight: 700 }}>
+              Editing {zoneType} {zoneLabel}
             </p>
-            <p style={{ ...hint, marginTop: 4 }}>
+          ) : (
+            <p style={{ ...hint, marginTop: 0 }}>
               {zoneReady
-                ? `${zoneType} ${zoneLabel.trim()} will be created when you tap Create zone.`
-                : "Choose a type and a label, then Create zone. This does not change a zone already in the list."}
+                ? `${zoneType} ${zoneLabel.trim()} is ready to create.`
+                : "Start here. The sign photo can fill the name."}
             </p>
-          </div>
-        )}
-        <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-          <select
-            value={activeZoneId || ""}
-            onChange={(e) => {
-              const id = e.target.value;
-              if (!id) {
-                startNewZone();
-                return;
-              }
-              const z = zones.find((row) => row.id === id);
-              if (z) selectZone(z);
-            }}
-            style={{ ...input, flex: 1, minWidth: 160 }}
-            aria-label="Load zone"
-          >
-            <option value="">
-              {zones.length ? "Select a zone…" : "No zones yet"}
-            </option>
-            {zones.map((z) => (
-              <option key={z.id} value={z.id}>
-                {z.zone_type} {z.zone_label} ({z.item_count})
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={startNewZone}
-            disabled={locked}
-            style={primaryBtn}
-          >
+          )}
+          <button type="button" onClick={startNewZone} disabled={locked} style={stepBtn}>
             New zone
           </button>
+          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            <select
+              value={zoneType}
+              onChange={(e) => setZoneType(e.target.value)}
+              aria-label="Zone type"
+              style={input}
+            >
+              <option value="aisle">aisle</option>
+              <option value="section">section</option>
+              <option value="shelf">shelf</option>
+            </select>
+            <input
+              ref={zoneLabelRef}
+              value={zoneLabel}
+              onChange={(e) => setZoneLabel(e.target.value)}
+              placeholder="9 or Frozen foods"
+              aria-label="Zone label"
+              style={{ ...input, flex: 1 }}
+            />
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+            <select
+              value={activeZoneId || ""}
+              onChange={(e) => {
+                const id = e.target.value;
+                if (!id) {
+                  startNewZone();
+                  return;
+                }
+                const z = zones.find((row) => row.id === id);
+                if (z) selectZone(z);
+              }}
+              style={{ ...input, flex: 1, minWidth: 160 }}
+              aria-label="Open a saved zone"
+            >
+              <option value="">
+                {zones.length ? "Or open a saved zone…" : "No zones yet"}
+              </option>
+              {zones.map((z) => (
+                <option key={z.id} value={z.id}>
+                  {z.zone_type} {z.zone_label} ({z.item_count})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => void reloadZones()}
+              disabled={locked}
+              style={secondaryBtn}
+            >
+              {busy === "refresh" ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
+        </div>
+
+        <div style={stepBlock}>
+          <div style={stepHead}>
+            <span style={stepNum}>2</span>
+            <span>Read the sign</span>
+          </div>
+          <input
+            ref={signInputRef}
+            type="file"
+            accept="image/*"
+            aria-label="Aisle or section sign photo"
+            style={{ display: "none" }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void onAisleSignPhoto(file);
+            }}
+          />
           <button
             type="button"
-            onClick={() => void reloadZones()}
-            disabled={locked}
-            style={secondaryBtn}
+            onClick={() => signInputRef.current?.click()}
+            disabled={locked || signBusy}
+            aria-busy={signBusy}
+            style={stepBtn}
           >
-            {busy === "refresh" ? "Refreshing…" : "Refresh"}
+            {signBusy ? "Reading sign…" : "Read aisle or section sign"}
           </button>
+          <p style={hint}>
+            Photograph the aisle or section sign. It fills the name and What’s here.
+          </p>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <select
-            value={zoneType}
-            onChange={(e) => setZoneType(e.target.value)}
-            style={input}
-          >
-            <option value="aisle">aisle</option>
-            <option value="section">section</option>
-            <option value="shelf">shelf</option>
-          </select>
-          <input
-            ref={zoneLabelRef}
-            value={zoneLabel}
-            onChange={(e) => setZoneLabel(e.target.value)}
-            placeholder="9 or Frozen foods"
-            aria-label="Zone label"
-            style={{ ...input, flex: 1 }}
-          />
-        </div>
+
         <div style={{ marginTop: 10 }}>
           <div style={{ fontSize: 15, color: "#333" }}>
             Zone location:{" "}
@@ -1106,29 +1124,8 @@ export function MapperClient(props: Props) {
             {summaryMode === "replace" ? "Replace" : "Add"}
           </button>
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-          <input
-            ref={signInputRef}
-            type="file"
-            accept="image/*"
-            aria-label="Aisle sign photo"
-            style={{ display: "none" }}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void onAisleSignPhoto(file);
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => signInputRef.current?.click()}
-            disabled={locked || signBusy}
-            style={secondaryBtn}
-          >
-            {signBusy ? "Reading sign…" : "Read aisle sign"}
-          </button>
-        </div>
         <p style={hint}>
-          Add or Replace updates this list. A sign photo fills the aisle number and this list the same way. Save zone publishes it.
+          Add or Replace updates this list before you create the zone.
         </p>
         <label style={{ ...label, marginTop: 10 }}>
           How to find it
@@ -1141,13 +1138,17 @@ export function MapperClient(props: Props) {
             style={{ ...input, width: "100%", marginTop: 6, resize: "vertical" }}
           />
         </label>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+        <div style={stepBlock}>
+          <div style={stepHead}>
+            <span style={stepNum}>3</span>
+            <span>{activeZoneId ? "Save zone" : "Create zone"}</span>
+          </div>
           <button
             type="button"
             onClick={onSaveZone}
             disabled={locked || !zoneReady}
             aria-busy={busy === "save-zone"}
-            style={primaryBtn}
+            style={stepBtn}
           >
             {busy === "save-zone"
               ? activeZoneId
@@ -1157,31 +1158,30 @@ export function MapperClient(props: Props) {
                 ? "Save zone"
                 : "Create zone"}
           </button>
-          <button
-            type="button"
-            onClick={onRenameZone}
-            disabled={locked || !activeZoneId || !zoneReady}
-            style={secondaryBtn}
-          >
-            {busy === "rename" ? "Renaming…" : "Rename"}
-          </button>
-          <button
-            type="button"
-            onClick={onDeleteZone}
-            disabled={locked || !activeZoneId}
-            style={{ ...secondaryBtn, color: "#b71c1c", borderColor: "#ef9a9a" }}
-          >
-            {busy === "delete" ? "Deleting…" : "Delete zone"}
-          </button>
-        </div>
-        {busy === "save-zone" || busy === "rename" || busy === "delete" || busy === "location" ? (
-          <p role="status" aria-live="polite" style={{ ...hint, color: "#111", fontWeight: 600 }}>
-            {status}
+          <p style={hint}>
+            This publishes what’s here and how to find it. A shopper can ask for either.
           </p>
-        ) : null}
-        <p style={hint}>
-          Save zone publishes what's here and how to find it. A shopper can ask for something in the summary, or ask where the area is. Add or Replace under Text / speak publishes the products.
-        </p>
+          {activeZoneId ? (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+              <button
+                type="button"
+                onClick={onRenameZone}
+                disabled={locked || !zoneReady}
+                style={secondaryBtn}
+              >
+                {busy === "rename" ? "Renaming…" : "Rename"}
+              </button>
+              <button
+                type="button"
+                onClick={onDeleteZone}
+                disabled={locked}
+                style={{ ...secondaryBtn, color: "#b71c1c", borderColor: "#ef9a9a" }}
+              >
+                {busy === "delete" ? "Deleting…" : "Delete zone"}
+              </button>
+            </div>
+          ) : null}
+        </div>
       </section>
 
       <section style={card}>
@@ -1339,6 +1339,25 @@ export function MapperClient(props: Props) {
           </div>
         </section>
       ) : null}
+
+      {showWorking ? (
+        <div role="status" aria-live="assertive" style={workingOverlay}>
+          <div style={workingCard}>
+            <div className="mapper-spin" aria-hidden="true" />
+            <p style={{ margin: "16px 0 0", fontSize: 22, fontWeight: 700, lineHeight: 1.25 }}>
+              {workingTitle}
+            </p>
+            {extractProgress ? (
+              <p style={{ margin: "8px 0 0", color: "#444", fontSize: 16 }}>
+                {extractProgress.current}/{extractProgress.total}
+                {extractProgress.etaLabel ? ` · ${extractProgress.etaLabel}` : ""}
+              </p>
+            ) : (
+              <p style={{ margin: "8px 0 0", color: "#444", fontSize: 16 }}>Please wait</p>
+            )}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1377,6 +1396,64 @@ const input: CSSProperties = {
   borderRadius: 8,
   border: "1px solid #ccc",
   background: "#fff",
+};
+
+const stepBlock: CSSProperties = {
+  marginTop: 16,
+  paddingTop: 14,
+  borderTop: "1px solid #eee",
+};
+
+const stepHead: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  marginBottom: 8,
+  fontSize: 17,
+  fontWeight: 700,
+};
+
+const stepNum: CSSProperties = {
+  width: 28,
+  height: 28,
+  borderRadius: 999,
+  background: "#111",
+  color: "#fff",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  fontSize: 15,
+  flex: "0 0 auto",
+};
+
+const stepBtn: CSSProperties = {
+  width: "100%",
+  fontSize: 18,
+  padding: "14px 16px",
+  borderRadius: 10,
+  border: "none",
+  background: "#111",
+  color: "#fff",
+  fontWeight: 700,
+};
+
+const workingOverlay: CSSProperties = {
+  position: "fixed",
+  inset: 0,
+  zIndex: 40,
+  background: "rgba(0,0,0,0.55)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 24,
+};
+
+const workingCard: CSSProperties = {
+  width: "min(100%, 360px)",
+  background: "#fff",
+  borderRadius: 16,
+  padding: "28px 22px",
+  textAlign: "center",
 };
 
 const primaryBtn: CSSProperties = {
