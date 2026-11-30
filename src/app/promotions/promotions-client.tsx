@@ -99,6 +99,26 @@ export function PromotionsClient(props: Props) {
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [busy, setBusy] = useState<
+    "save" | "image" | "upload" | "logo" | "clear-logo" | "delete" | null
+  >(null);
+
+  function runBusy(action: NonNullable<typeof busy>, working: string, work: () => Promise<void>) {
+    setBusy(action);
+    setError(null);
+    setStatus(working);
+    startTransition(async () => {
+      try {
+        await work();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Something went wrong");
+        setStatus(null);
+      } finally {
+        setBusy(null);
+      }
+    });
+  }
   const end = useMemo(() => endFromDraft(draft), [draft]);
 
   function patch(partial: Partial<Draft>) {
@@ -110,8 +130,7 @@ export function PromotionsClient(props: Props) {
       setError("Enter a start and a duration of at least 1 day");
       return;
     }
-    setError(null);
-    startTransition(async () => {
+    runBusy("save", "Saving promotion…", async () => {
       const res = await savePlacePromotion({
         place_id: props.placeId,
         id: draft.id,
@@ -126,6 +145,7 @@ export function PromotionsClient(props: Props) {
       });
       if (!res.ok) {
         setError(res.error);
+        setStatus(null);
         return;
       }
       setPromotions(res.promotions);
@@ -139,14 +159,14 @@ export function PromotionsClient(props: Props) {
       setError("Enter an image prompt");
       return;
     }
-    setError(null);
-    startTransition(async () => {
+    runBusy("image", "Generating image…", async () => {
       const res = await generatePlacePromotionImage({
         place_id: props.placeId,
         prompt: draft.imagePrompt,
       });
       if (!res.ok) {
         setError(res.error);
+        setStatus(null);
         return;
       }
       patch({ imagePath: res.image_path, imageUrl: res.image_url });
@@ -160,13 +180,14 @@ export function PromotionsClient(props: Props) {
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = typeof reader.result === "string" ? reader.result : "";
-      startTransition(async () => {
+      runBusy("upload", "Uploading image…", async () => {
         const res = await uploadPlacePromotionImage({
           place_id: props.placeId,
           data_url: dataUrl,
         });
         if (!res.ok) {
           setError(res.error);
+          setStatus(null);
           return;
         }
         patch({ imagePath: res.image_path, imageUrl: res.image_url });
@@ -182,13 +203,14 @@ export function PromotionsClient(props: Props) {
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = typeof reader.result === "string" ? reader.result : "";
-      startTransition(async () => {
+      runBusy("logo", "Saving logo…", async () => {
         const res = await savePlaceLogoImage({
           place_id: props.placeId,
           data_url: dataUrl,
         });
         if (!res.ok) {
           setError(res.error);
+          setStatus(null);
           return;
         }
         setLogoUrl(res.logo.image_url);
@@ -199,11 +221,11 @@ export function PromotionsClient(props: Props) {
   }
 
   function onClearLogo() {
-    setError(null);
-    startTransition(async () => {
+    runBusy("clear-logo", "Removing logo…", async () => {
       const res = await clearPlaceLogoImage({ place_id: props.placeId });
       if (!res.ok) {
         setError(res.error);
+        setStatus(null);
         return;
       }
       setLogoUrl(null);
@@ -212,16 +234,21 @@ export function PromotionsClient(props: Props) {
   }
 
   function onDelete(id: string) {
-    setError(null);
-    startTransition(async () => {
-      const res = await removePlacePromotion({ place_id: props.placeId, id });
-      if (!res.ok) {
-        setError(res.error);
-        return;
+    setDeletingId(id);
+    runBusy("delete", "Removing promotion…", async () => {
+      try {
+        const res = await removePlacePromotion({ place_id: props.placeId, id });
+        if (!res.ok) {
+          setError(res.error);
+          setStatus(null);
+          return;
+        }
+        setPromotions(res.promotions);
+        if (draft.id === id) setDraft(blankDraft());
+        setStatus("Promotion removed");
+      } finally {
+        setDeletingId(null);
       }
-      setPromotions(res.promotions);
-      if (draft.id === id) setDraft(blankDraft());
-      setStatus("Promotion removed");
     });
   }
 
@@ -254,7 +281,7 @@ export function PromotionsClient(props: Props) {
         ) : null}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
           <label style={{ ...secondaryBtn, display: "inline-block" }}>
-            {logoUrl ? "Replace logo" : "Add logo"}
+            {busy === "logo" ? "Saving logo…" : logoUrl ? "Replace logo" : "Add logo"}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -267,11 +294,22 @@ export function PromotionsClient(props: Props) {
             />
           </label>
           {logoUrl ? (
-            <button type="button" onClick={onClearLogo} disabled={pending} style={secondaryBtn}>
-              Remove
+            <button
+              type="button"
+              onClick={onClearLogo}
+              disabled={Boolean(busy) || pending}
+              aria-busy={busy === "clear-logo"}
+              style={secondaryBtn}
+            >
+              {busy === "clear-logo" ? "Removing…" : "Remove"}
             </button>
           ) : null}
         </div>
+        {busy === "logo" || busy === "clear-logo" ? (
+          <p role="status" aria-live="polite" style={{ ...hint, color: "#111", fontWeight: 600 }}>
+            {status}
+          </p>
+        ) : null}
       </section>
 
       <section style={card}>
@@ -323,13 +361,14 @@ export function PromotionsClient(props: Props) {
           <button
             type="button"
             onClick={onGenerate}
-            disabled={pending || !draft.imagePrompt.trim()}
+            disabled={Boolean(busy) || pending || !draft.imagePrompt.trim()}
+            aria-busy={busy === "image"}
             style={secondaryBtn}
           >
-            {pending ? "Working…" : "Generate image"}
+            {busy === "image" ? "Generating…" : "Generate image"}
           </button>
-          <label style={{ ...secondaryBtn, display: "inline-block" }}>
-            Upload image
+          <label style={{ ...secondaryBtn, display: "inline-block" }} aria-busy={busy === "upload"}>
+            {busy === "upload" ? "Uploading…" : "Upload image"}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -339,6 +378,11 @@ export function PromotionsClient(props: Props) {
             />
           </label>
         </div>
+        {busy === "image" || busy === "upload" ? (
+          <p role="status" aria-live="polite" style={{ ...hint, color: "#111", fontWeight: 600 }}>
+            {status}
+          </p>
+        ) : null}
         {draft.imageUrl ? (
           <img
             src={draft.imageUrl}
@@ -387,9 +431,20 @@ export function PromotionsClient(props: Props) {
             Send every time the keyword matches. Leave this off so a shopper gets the offer once per conversation.
           </span>
         </label>
-        <button type="button" onClick={onSave} disabled={pending} style={primaryBtn}>
-          {pending ? "Saving…" : "Save promotion"}
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={Boolean(busy) || pending}
+          aria-busy={busy === "save"}
+          style={primaryBtn}
+        >
+          {busy === "save" ? "Saving…" : "Save promotion"}
         </button>
+        {busy === "save" ? (
+          <p role="status" aria-live="polite" style={{ ...hint, color: "#111", fontWeight: 600 }}>
+            {status}
+          </p>
+        ) : null}
       </section>
 
       <section style={card}>
@@ -437,10 +492,11 @@ export function PromotionsClient(props: Props) {
                     <button
                       type="button"
                       onClick={() => onDelete(row.id)}
-                      disabled={pending}
+                      disabled={Boolean(busy) || pending}
+                      aria-busy={busy === "delete"}
                       style={{ ...linkBtn, color: "#b71c1c" }}
                     >
-                      Delete
+                      {busy === "delete" && deletingId === row.id ? "Removing…" : "Delete"}
                     </button>
                   </div>
                 </div>
@@ -450,8 +506,12 @@ export function PromotionsClient(props: Props) {
         )}
       </section>
 
-      {error ? <p style={{ color: "#b71c1c", margin: 0 }}>{error}</p> : null}
-      {status ? <p style={{ color: "#1b5e20", margin: 0 }}>{status}</p> : null}
+      {error ? <p role="alert" style={{ color: "#b71c1c", margin: 0 }}>{error}</p> : null}
+      {status && !busy ? (
+        <p role="status" aria-live="polite" style={{ color: "#1b5e20", margin: 0 }}>
+          {status}
+        </p>
+      ) : null}
     </div>
   );
 }

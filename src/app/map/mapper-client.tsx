@@ -169,7 +169,41 @@ export function MapperClient(props: Props) {
     null
   );
   const [listening, setListening] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [busy, setBusy] = useState<
+    | "save-zone"
+    | "publish"
+    | "rename"
+    | "delete"
+    | "location"
+    | "refresh"
+    | "add-item"
+    | "remove-item"
+    | "clear-items"
+    | "photos"
+    | null
+  >(null);
+
+  function runBusy(
+    action: NonNullable<typeof busy>,
+    working: string,
+    work: () => Promise<void>
+  ) {
+    setBusy(action);
+    setError(null);
+    setStatus(working);
+    startTransition(async () => {
+      try {
+        await work();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Something went wrong");
+        setStatus(null);
+      } finally {
+        setBusy(null);
+      }
+    });
+  }
   const [leaving, setLeaving] = useState<{ title: string; detail: string } | null>(
     null
   );
@@ -244,9 +278,10 @@ export function MapperClient(props: Props) {
       setError("Set or load an active zone first");
       return;
     }
-    setError(null);
-    setStatus(null);
-    startTransition(async () => {
+    runBusy(
+      "publish",
+      saveMode === "replace" ? "Replacing and publishing…" : "Adding and publishing…",
+      async () => {
       const res = await applyMapperText({
         place_id: props.placeId,
         text: value,
@@ -257,6 +292,7 @@ export function MapperClient(props: Props) {
       });
       if (!res.ok) {
         setError(res.error);
+        setStatus(null);
         return;
       }
       setZones(res.zones);
@@ -289,7 +325,7 @@ export function MapperClient(props: Props) {
       setStatus("Location captured. Save zone to keep it on this aisle.");
       return;
     }
-    startTransition(async () => {
+    runBusy("location", "Saving location…", async () => {
       const res = await captureMapperZoneLocation({
         place_id: props.placeId,
         zone_id: activeZoneId,
@@ -299,6 +335,7 @@ export function MapperClient(props: Props) {
       });
       if (!res.ok) {
         setError(res.error);
+        setStatus(null);
         return;
       }
       setZones(res.zones);
@@ -311,7 +348,7 @@ export function MapperClient(props: Props) {
       setError("Enter a zone type and label");
       return;
     }
-    startTransition(async () => {
+    runBusy("save-zone", "Saving zone…", async () => {
       const res = await saveMapperZone({
         place_id: props.placeId,
         zone_type: zoneType,
@@ -322,13 +359,13 @@ export function MapperClient(props: Props) {
       });
       if (!res.ok) {
         setError(res.error);
+        setStatus(null);
         return;
       }
       setZones(res.zones);
       setActiveZoneId(res.zone.id);
       setInspectId(res.zone.id);
       setStatus(`Zone saved · ${res.zone.zone_type} ${res.zone.zone_label}`);
-      setError(null);
     });
   }
 
@@ -337,7 +374,7 @@ export function MapperClient(props: Props) {
       setError("Load a zone, edit the label, then tap Rename");
       return;
     }
-    startTransition(async () => {
+    runBusy("rename", "Renaming zone…", async () => {
       const res = await renameMapperZone({
         place_id: props.placeId,
         zone_id: activeZoneId,
@@ -346,13 +383,13 @@ export function MapperClient(props: Props) {
       });
       if (!res.ok) {
         setError(res.error);
+        setStatus(null);
         return;
       }
       setZones(res.zones);
       setZoneType(res.zone.zone_type);
       setZoneLabel(res.zone.zone_label);
       setStatus(`Renamed to ${res.zone.zone_type} ${res.zone.zone_label}`);
-      setError(null);
     });
   }
 
@@ -368,13 +405,14 @@ export function MapperClient(props: Props) {
     ) {
       return;
     }
-    startTransition(async () => {
+    runBusy("delete", "Deleting zone…", async () => {
       const res = await deleteMapperZone({
         place_id: props.placeId,
         zone_id: activeZoneId,
       });
       if (!res.ok) {
         setError(res.error);
+        setStatus(null);
         return;
       }
       setZones(res.zones);
@@ -383,7 +421,6 @@ export function MapperClient(props: Props) {
       setInspectItems([]);
       setZoneLabel("");
       setStatus("Zone deleted");
-      setError(null);
     });
   }
 
@@ -441,8 +478,9 @@ export function MapperClient(props: Props) {
       resolve(false);
       return;
     }
+    setBusy("photos");
     setError(null);
-    setStatus(null);
+    setStatus("Preparing photos…");
     const batch = files.slice(0, MAX_PROCESS_PHOTOS);
     const total = batch.length;
     const initialEta = formatDuration(
@@ -628,6 +666,8 @@ export function MapperClient(props: Props) {
             : "Process photos failed — try one image, or reload and retry."
         );
         resolve(false);
+      } finally {
+        setBusy(null);
       }
     });
     });
@@ -706,7 +746,7 @@ export function MapperClient(props: Props) {
 
   function onAddItem() {
     if (!inspectId || !addItemName.trim()) return;
-    startTransition(async () => {
+    runBusy("add-item", "Adding item…", async () => {
       const res = await addMapperItem({
         place_id: props.placeId,
         zone_id: inspectId,
@@ -715,6 +755,7 @@ export function MapperClient(props: Props) {
       });
       if (!res.ok) {
         setError(res.error);
+        setStatus(null);
         return;
       }
       setZones(res.zones);
@@ -728,20 +769,26 @@ export function MapperClient(props: Props) {
   function onRemoveItem(itemId: string, name: string) {
     if (!inspectId) return;
     if (!window.confirm(`Remove “${name}” from this zone?`)) return;
-    startTransition(async () => {
-      const res = await removeMapperItem({
-        place_id: props.placeId,
-        zone_id: inspectId,
-        item_id: itemId,
-        publish: true,
-      });
-      if (!res.ok) {
-        setError(res.error);
-        return;
+    setRemovingId(itemId);
+    runBusy("remove-item", `Removing “${name}”…`, async () => {
+      try {
+        const res = await removeMapperItem({
+          place_id: props.placeId,
+          zone_id: inspectId,
+          item_id: itemId,
+          publish: true,
+        });
+        if (!res.ok) {
+          setError(res.error);
+          setStatus(null);
+          return;
+        }
+        setZones(res.zones);
+        setInspectItems(res.items);
+        setStatus(`Removed “${name}” · ${res.item_count} left`);
+      } finally {
+        setRemovingId(null);
       }
-      setZones(res.zones);
-      setInspectItems(res.items);
-      setStatus(`Removed “${name}” · ${res.item_count} left`);
     });
   }
 
@@ -754,7 +801,7 @@ export function MapperClient(props: Props) {
     ) {
       return;
     }
-    startTransition(async () => {
+    runBusy("clear-items", "Removing items…", async () => {
       const res = await clearMapperZoneItems({
         place_id: props.placeId,
         zone_id: inspectId,
@@ -762,6 +809,7 @@ export function MapperClient(props: Props) {
       });
       if (!res.ok) {
         setError(res.error);
+        setStatus(null);
         return;
       }
       setZones(res.zones);
@@ -773,11 +821,25 @@ export function MapperClient(props: Props) {
   }
 
   async function reloadZones() {
-    const res = await refreshMapperZones(props.placeId);
-    if (res.ok) setZones(res.zones);
+    setBusy("refresh");
+    setError(null);
+    setStatus("Refreshing zones…");
+    try {
+      const res = await refreshMapperZones(props.placeId);
+      if (!res.ok) {
+        setError(res.error);
+        setStatus(null);
+        return;
+      }
+      setZones(res.zones);
+      setStatus("Zones refreshed");
+    } finally {
+      setBusy(null);
+    }
   }
 
   const inspectZone = zones.find((z) => z.id === inspectId) || null;
+  const locked = Boolean(busy) || pending;
 
   if (leaving) {
     return <MapperStatus title={leaving.title} detail={leaving.detail} />;
@@ -894,10 +956,10 @@ export function MapperClient(props: Props) {
           <button
             type="button"
             onClick={() => void reloadZones()}
-            disabled={pending}
+            disabled={locked}
             style={secondaryBtn}
           >
-            Refresh
+            {busy === "refresh" ? "Refreshing…" : "Refresh"}
           </button>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
@@ -930,10 +992,10 @@ export function MapperClient(props: Props) {
           <button
             type="button"
             onClick={onCaptureLocation}
-            disabled={pending || !coords}
+            disabled={locked || !coords}
             style={{ ...secondaryBtn, marginTop: 8 }}
           >
-            Capture location
+            {busy === "location" ? "Saving location…" : "Capture location"}
           </button>
         </div>
         <label style={{ ...label, marginTop: 10 }}>
@@ -987,7 +1049,7 @@ export function MapperClient(props: Props) {
           <button
             type="button"
             onClick={onApplySummaryInput}
-            disabled={pending || signBusy}
+            disabled={locked || signBusy}
             style={primaryBtn}
           >
             {summaryMode === "replace" ? "Replace" : "Add"}
@@ -1008,7 +1070,7 @@ export function MapperClient(props: Props) {
           <button
             type="button"
             onClick={() => signInputRef.current?.click()}
-            disabled={pending || signBusy}
+            disabled={locked || signBusy}
             style={secondaryBtn}
           >
             {signBusy ? "Reading sign…" : "Read aisle sign"}
@@ -1032,28 +1094,34 @@ export function MapperClient(props: Props) {
           <button
             type="button"
             onClick={onSaveZone}
-            disabled={pending || !zoneReady}
+            disabled={locked || !zoneReady}
+            aria-busy={busy === "save-zone"}
             style={primaryBtn}
           >
-            Save zone
+            {busy === "save-zone" ? "Saving zone…" : "Save zone"}
           </button>
           <button
             type="button"
             onClick={onRenameZone}
-            disabled={pending || !activeZoneId || !zoneReady}
+            disabled={locked || !activeZoneId || !zoneReady}
             style={secondaryBtn}
           >
-            Rename
+            {busy === "rename" ? "Renaming…" : "Rename"}
           </button>
           <button
             type="button"
             onClick={onDeleteZone}
-            disabled={pending || !activeZoneId}
+            disabled={locked || !activeZoneId}
             style={{ ...secondaryBtn, color: "#b71c1c", borderColor: "#ef9a9a" }}
           >
-            Delete zone
+            {busy === "delete" ? "Deleting…" : "Delete zone"}
           </button>
         </div>
+        {busy === "save-zone" || busy === "rename" || busy === "delete" || busy === "location" ? (
+          <p role="status" aria-live="polite" style={{ ...hint, color: "#111", fontWeight: 600 }}>
+            {status}
+          </p>
+        ) : null}
         <p style={hint}>
           Save zone publishes what's here and how to find it. A shopper can ask for something in the summary, or ask where the area is. Add or Replace under Text / speak publishes the products.
         </p>
@@ -1098,17 +1166,24 @@ export function MapperClient(props: Props) {
           </label>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-          <button type="button" onClick={submitText} disabled={pending} style={primaryBtn}>
-            {pending
-              ? "Saving…"
+          <button type="button" onClick={submitText} disabled={locked} aria-busy={busy === "publish"} style={primaryBtn}>
+            {busy === "publish"
+              ? saveMode === "replace"
+                ? "Replacing…"
+                : "Publishing…"
               : saveMode === "replace"
                 ? "Replace & publish"
                 : "Add & publish"}
           </button>
-          <button type="button" onClick={startSpeech} style={secondaryBtn}>
+          <button type="button" onClick={startSpeech} disabled={locked || listening} style={secondaryBtn}>
             {listening ? "Listening…" : "Speak"}
           </button>
         </div>
+        {busy === "publish" ? (
+          <p role="status" aria-live="polite" style={{ ...hint, color: "#111", fontWeight: 600 }}>
+            {status}
+          </p>
+        ) : null}
       </section>
 
       <ImagesCard
@@ -1153,10 +1228,10 @@ export function MapperClient(props: Props) {
             <button
               type="button"
               onClick={onClearZone}
-              disabled={pending || inspectItems.length === 0}
+              disabled={locked || inspectItems.length === 0}
               style={{ ...secondaryBtn, color: "#b71c1c", borderColor: "#ef9a9a" }}
             >
-              Remove all
+              {busy === "clear-items" ? "Removing…" : "Remove all"}
             </button>
           </div>
           <ul style={{ listStyle: "none", margin: "0 0 12px", padding: 0, fontSize: 16 }}>
@@ -1181,10 +1256,10 @@ export function MapperClient(props: Props) {
                     <button
                       type="button"
                       onClick={() => onRemoveItem(it.id, name)}
-                      disabled={pending}
+                      disabled={locked}
                       style={linkBtn}
                     >
-                      Remove
+                      {busy === "remove-item" && removingId === it.id ? "Removing…" : "Remove"}
                     </button>
                   </li>
                 );
@@ -1201,8 +1276,8 @@ export function MapperClient(props: Props) {
               placeholder="Add one item"
               style={{ ...input, flex: 1 }}
             />
-            <button type="button" onClick={onAddItem} disabled={pending} style={primaryBtn}>
-              Add
+            <button type="button" onClick={onAddItem} disabled={locked} style={primaryBtn}>
+              {busy === "add-item" ? "Adding…" : "Add"}
             </button>
           </div>
         </section>

@@ -93,9 +93,23 @@ export function ImagesCard(props: Props) {
   const [selectedSetId, setSelectedSetId] = useState("");
   const [loadedSource, setLoadedSource] = useState<"phone" | "server" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [activity, setActivity] = useState<
+    "save-set" | "load-set" | "delete-set" | "delete-photo" | "refresh" | null
+  >(null);
   const [detail, setDetail] = useState<PhotoItem | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [copy, setCopy] = useState<CopyProgress | null>(null);
+
+  function begin(next: NonNullable<typeof activity>) {
+    setBusy(true);
+    setActivity(next);
+  }
+
+  function finish() {
+    setBusy(false);
+    setActivity(null);
+  }
+
   const canSurvey = Boolean(props.sessionUploads) || readMapperToken().length > 0;
   const onStatusRef = useRef(props.onStatus);
   const onErrorRef = useRef(props.onError);
@@ -179,7 +193,8 @@ export function ImagesCard(props: Props) {
   async function removePhoto(photo: PhotoItem) {
     if (!window.confirm("Remove this photo from the set?")) return;
     if (photo.assetId && canSurvey) {
-      setBusy(true);
+      begin("delete-photo");
+      props.onStatus("Removing photo…");
       try {
         const res = await fetch(`/api/survey/assets/${photo.assetId}`, {
           method: "DELETE",
@@ -188,15 +203,15 @@ export function ImagesCard(props: Props) {
         const json = (await res.json()) as { ok: boolean; error?: string };
         if (!json.ok) {
           props.onError(json.error || "Failed to delete photo");
-          setBusy(false);
+          finish();
           return;
         }
       } catch (e) {
         props.onError(e instanceof Error ? e.message : "Delete failed");
-        setBusy(false);
+        finish();
         return;
       }
-      setBusy(false);
+      finish();
     }
     if (loadedSource === "phone") {
       try {
@@ -447,7 +462,8 @@ export function ImagesCard(props: Props) {
         setName || `${props.zoneType} ${props.zoneLabel.trim() || "photos"}`
       );
       if (!name?.trim()) return;
-      setBusy(true);
+      begin("save-set");
+      props.onStatus("Saving photo set…");
       props.onError(null);
       try {
         const created = await createPhoneSet({
@@ -467,12 +483,13 @@ export function ImagesCard(props: Props) {
       } catch (e) {
         props.onError(e instanceof Error ? e.message : "Save set failed");
       } finally {
-        setBusy(false);
+        finish();
       }
       return;
     }
 
-    setBusy(true);
+    begin("save-set");
+    props.onStatus("Saving photo set…");
     props.onError(null);
     try {
       await persistGallery(setId, photos);
@@ -481,7 +498,7 @@ export function ImagesCard(props: Props) {
     } catch (e) {
       props.onError(e instanceof Error ? e.message : "Save set failed");
     } finally {
-      setBusy(false);
+      finish();
     }
   }
 
@@ -492,7 +509,8 @@ export function ImagesCard(props: Props) {
   }
 
   async function loadPhone(set: PhonePhotoSet) {
-    setBusy(true);
+    begin("load-set");
+    props.onStatus("Loading photos…");
     props.onError(null);
     try {
       const rows = await loadPhoneSetPhotos(set.id);
@@ -515,7 +533,7 @@ export function ImagesCard(props: Props) {
     } catch (e) {
       props.onError(e instanceof Error ? e.message : "Load set failed");
     } finally {
-      setBusy(false);
+      finish();
     }
   }
 
@@ -524,7 +542,8 @@ export function ImagesCard(props: Props) {
       props.onError("Sign in to load sets");
       return;
     }
-    setBusy(true);
+    begin("load-set");
+    props.onStatus("Loading photos…");
     props.onError(null);
     try {
       const res = await fetch(`/api/survey/sets/${set.id}/assets`, {
@@ -541,7 +560,7 @@ export function ImagesCard(props: Props) {
       };
       if (!json.ok || !json.assets) {
         props.onError(json.error || "Failed to load set");
-        setBusy(false);
+        finish();
         return;
       }
 
@@ -570,7 +589,7 @@ export function ImagesCard(props: Props) {
     } catch (e) {
       props.onError(e instanceof Error ? e.message : "Load set failed");
     } finally {
-      setBusy(false);
+      finish();
     }
   }
 
@@ -625,7 +644,8 @@ export function ImagesCard(props: Props) {
     ) {
       return;
     }
-    setBusy(true);
+    begin("delete-set");
+    props.onStatus("Deleting photo set…");
     props.onError(null);
     try {
       if (phone) {
@@ -647,7 +667,7 @@ export function ImagesCard(props: Props) {
     } catch (e) {
       props.onError(e instanceof Error ? e.message : "Delete set failed");
     } finally {
-      setBusy(false);
+      finish();
     }
   }
 
@@ -733,23 +753,42 @@ export function ImagesCard(props: Props) {
         <button
           type="button"
           onClick={() => {
-            void refreshPhoneSets();
-            void refreshSets();
+            begin("refresh");
+            props.onStatus("Refreshing photo sets…");
+            void Promise.all([refreshPhoneSets(), refreshSets()])
+              .then(() => props.onStatus("Photo sets refreshed"))
+              .catch(() => props.onError("Could not refresh photo sets"))
+              .finally(() => finish());
           }}
           disabled={disabled}
+          aria-busy={activity === "refresh"}
           style={secondaryBtn}
         >
-          Refresh
+          {activity === "refresh" ? "Refreshing…" : "Refresh"}
         </button>
         <button
           type="button"
           onClick={() => void deleteSelectedSet()}
           disabled={disabled || !(selectedSetId || loadedSetId)}
+          aria-busy={activity === "delete-set"}
           style={{ ...secondaryBtn, color: "#b71c1c", borderColor: "#ef9a9a" }}
         >
-          Delete set
+          {activity === "delete-set" ? "Deleting…" : "Delete set"}
         </button>
       </div>
+      {activity === "refresh" || activity === "load-set" || activity === "delete-set" || activity === "save-set" || activity === "delete-photo" ? (
+        <p role="status" aria-live="polite" style={{ ...hint, color: "#111", fontWeight: 600, marginTop: 0 }}>
+          {activity === "refresh"
+            ? "Refreshing photo sets…"
+            : activity === "load-set"
+              ? "Loading photos…"
+              : activity === "delete-set"
+                ? "Deleting photo set…"
+                : activity === "save-set"
+                  ? "Saving photo set…"
+                  : "Removing photo…"}
+        </p>
+      ) : null}
 
       <input
         ref={cameraRef}
@@ -802,18 +841,20 @@ export function ImagesCard(props: Props) {
           type="button"
           onClick={() => void saveSet(false)}
           disabled={disabled || photos.length === 0}
+          aria-busy={activity === "save-set"}
           style={secondaryBtn}
         >
-          Save set
+          {activity === "save-set" ? "Saving set…" : "Save set"}
         </button>
         {loadedSetId ? (
           <button
             type="button"
             onClick={() => void saveSet(true)}
             disabled={disabled || photos.length === 0}
+            aria-busy={activity === "save-set"}
             style={secondaryBtn}
           >
-            Save as…
+            {activity === "save-set" ? "Saving…" : "Save as…"}
           </button>
         ) : null}
         {photos.length > 0 ? (

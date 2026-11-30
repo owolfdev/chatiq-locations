@@ -32,6 +32,7 @@ export function StoreClient(props: Props) {
       return;
     }
     setError(null);
+    setStatus("Saving store…");
     startTransition(async () => {
       const res = await saveMapperPlace({
         place_id: props.placeId,
@@ -44,6 +45,7 @@ export function StoreClient(props: Props) {
       });
       if (!res.ok) {
         setError(res.error);
+        setStatus(null);
         return;
       }
       setName(res.place.name);
@@ -140,14 +142,24 @@ export function StoreClient(props: Props) {
           type="button"
           onClick={onSave}
           disabled={pending || !name.trim()}
+          aria-busy={pending}
           style={{ ...primaryBtn, marginTop: 10 }}
         >
           {pending ? "Saving…" : "Save store"}
         </button>
+        {pending && status ? (
+          <p role="status" aria-live="polite" style={{ ...hint, color: "#111", fontWeight: 600 }}>
+            {status}
+          </p>
+        ) : null}
       </section>
 
       {error ? <p style={{ color: "#b71c1c", margin: 0 }}>{error}</p> : null}
-      {status ? <p style={{ color: "#1b5e20", margin: 0 }}>{status}</p> : null}
+      {!pending && status ? (
+        <p role="status" aria-live="polite" style={{ color: "#1b5e20", margin: 0 }}>
+          {status}
+        </p>
+      ) : null}
     </div>
   );
 }
