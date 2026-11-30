@@ -1,7 +1,7 @@
 # Mission: Locations sibling v1 (`chatiq-locations`)
 
 Last updated: 2026-11-30  
-Status: **Sibling live** (pilots + concierge + vision draft + album mapper UX + recipe shopping list + aisle-sign What's here + manual zone GPS). Next: capture a zone location while standing in the aisle, then publish the aisle text from somewhere else and confirm the pin did not move.
+Status: **Sibling live** (pilots + concierge + vision draft + album mapper UX + recipe shopping list + aisle-sign What's here + manual zone GPS + "what's on aisle 5"). Next: capture a zone location while standing in the aisle, then publish the aisle text from somewhere else and confirm the pin did not move.
 
 Owner: Engineering
 
@@ -95,6 +95,17 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 - Requiring complete floor plans before any shopper answer
 
 ## 4) Progress Log
+
+### 2026-11-30 — Ask what is on an aisle
+
+**What changed:** "What's on aisle 5?" is the aisle itself. The lookup returns that aisle's What's here line and up to 40 product names, and it does not match aisle 15. The concierge lists those and says "and more" when the list is long. An empty aisle says to ask a staff member nearby. Numbered aisles in the mapper list sort numerically.
+
+**Next:** On the Gourmet demo, ask what is on an aisle that has a What's here list, and one that has product rows.
+
+```text
+chatiq-locations: [###################_] ~97% -> Demo-smoke "what's on aisle 5"
+chatiq: [###################_] ~97% -> Demo-smoke "what's on aisle 5"
+```
 
 ### 2026-11-30 — Zone location is a manual capture
 

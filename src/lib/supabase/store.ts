@@ -1,3 +1,6 @@
+import { compareZones } from "../zones/zone-order";
+import { parseZoneNumberQuery, zoneLabelNumber } from "../zones/zone-query";
+
 import { createLocationsAdminClient } from "./admin";
 import { readableStoreError } from "./errors";
 import { LOCATIONS_PROMOTIONS_BUCKET, LOCATIONS_TABLES } from "./tables";
@@ -1016,9 +1019,7 @@ export async function listZonesForPlace(place_id: string): Promise<{
       ZONE_COLUMNS
     )
     .eq("layout_version_id", layout.id)
-    .eq("is_active", true)
-    .order("zone_type")
-    .order("zone_label");
+    .eq("is_active", true);
   if (error) {
     throw new LocationsStoreError(error.message, "ZONES_LIST_FAILED");
   }
@@ -1031,6 +1032,7 @@ export async function listZonesForPlace(place_id: string): Promise<{
       .eq("zone_id", z.id);
     rows.push({ ...z, item_count: count || 0 });
   }
+  rows.sort(compareZones);
   return { layout_version_id: layout.id as string, zones: rows };
 }
 
@@ -1578,6 +1580,8 @@ export async function resolveItem(input: {
     near_landmark: string | null;
     /** Short inventory line for the area, e.g. "beer, craft beer". */
     zone_description: string | null;
+    /** Product names when the question named this aisle or section. */
+    items?: string[];
   }>;
   /** True only when a search hit the safety ceiling and some matches were left out. */
   truncated: boolean;
@@ -1640,6 +1644,7 @@ export async function resolveItem(input: {
     matched_name: string;
     near_landmark: string | null;
     zone_description: string | null;
+    items?: string[];
   };
 
   function formatWhere(zoneType: string, zoneLabel: string): string {
@@ -1666,6 +1671,31 @@ export async function resolveItem(input: {
   const zoneMatches: Match[] = [];
   const itemMatches: Match[] = [];
   const matchedZones = new Set<string>();
+  const numericZone = parseZoneNumberQuery(query);
+
+  function snapshotItemNames(snapshot: unknown): string[] {
+    if (!Array.isArray(snapshot)) return [];
+    const names: string[] = [];
+    for (const item of snapshot) {
+      if (!item || typeof item !== "object") continue;
+      const row = item as { canonical_name?: unknown; raw_label?: unknown; brand?: unknown };
+      const name =
+        typeof row.canonical_name === "string"
+          ? row.canonical_name
+          : typeof row.raw_label === "string"
+            ? row.raw_label
+            : "";
+      if (!name.trim()) continue;
+      const brand = typeof row.brand === "string" ? row.brand.trim() : "";
+      const shown =
+        brand && !normalizeSearchText(name).includes(normalizeSearchText(brand))
+          ? `${brand} ${name}`
+          : name;
+      names.push(shown.trim());
+      if (names.length >= 40) break;
+    }
+    return names;
+  }
 
   // Pass 1: zone labels (prefer "Fruit" section over items named "fruit pastilles")
   for (const pub of pubs || []) {
@@ -1676,19 +1706,25 @@ export async function resolveItem(input: {
     const near = zone?.near_landmark || null;
     const summary = zone?.zone_description?.trim() || null;
     const zoneHay = `${zoneType} ${zoneLabel}`;
-    if (zoneLabelMatchesQuery(zoneHay, query)) {
+    const numberHit =
+      numericZone != null &&
+      zoneLabelNumber(zoneLabel) === numericZone.number &&
+      (!numericZone.type || zoneType.trim().toLowerCase() === numericZone.type);
+    if (numberHit || (!numericZone && zoneLabelMatchesQuery(zoneHay, query))) {
+      const items = snapshotItemNames(pub.items_snapshot);
       zoneMatches.push({
         zone_id: zoneId,
         zone_type: zoneType,
         zone_label: zoneLabel,
         where: formatWhere(zoneType, zoneLabel),
         publication_id: pub.id as string,
-        matched_name: zoneLabel || (pub.title as string) || "this section",
+        matched_name: formatWhere(zoneType, zoneLabel),
         near_landmark: near,
         zone_description: summary,
+        ...(items.length > 0 ? { items } : {}),
       });
       matchedZones.add(zoneId);
-    } else if (summary && textMatchesQuery(summary, query)) {
+    } else if (!numericZone && summary && textMatchesQuery(summary, query)) {
       zoneMatches.push({
         zone_id: zoneId,
         zone_type: zoneType,
@@ -1702,8 +1738,9 @@ export async function resolveItem(input: {
     }
   }
 
-  // Pass 2: item names for zones not already claimed by label
-  for (const pub of pubs || []) {
+  // Pass 2: item names for zones not already claimed by label.
+  // "aisle 5" is the aisle itself, not a product search, and must not hit aisle 15.
+  if (!numericZone) for (const pub of pubs || []) {
     const zoneId = pub.zone_id as string;
     if (matchedZones.has(zoneId)) continue;
     const zone = zoneById.get(zoneId);
