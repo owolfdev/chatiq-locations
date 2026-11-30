@@ -1,4 +1,5 @@
 import { createLocationsAdminClient } from "./admin";
+import { readableStoreError } from "./errors";
 import { LOCATIONS_PROMOTIONS_BUCKET, LOCATIONS_TABLES } from "./tables";
 
 export class LocationsStoreError extends Error {
@@ -6,7 +7,7 @@ export class LocationsStoreError extends Error {
     message: string,
     public code: string
   ) {
-    super(message);
+    super(readableStoreError(message));
     this.name = "LocationsStoreError";
   }
 }

@@ -4,6 +4,7 @@ import {
   getMapperSessionSecret,
   readMapperSession,
 } from "@/lib/auth/mapper-session";
+import { readableStoreError } from "@/lib/supabase/errors";
 import { getPlace, listPlacesForTeam, type PlaceRow } from "@/lib/supabase/store";
 
 export async function loadPlacePage(
@@ -35,7 +36,9 @@ export async function loadPlacePage(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to load place",
+      error: readableStoreError(
+        e instanceof Error ? e.message : "Failed to load place"
+      ),
     };
   }
 }

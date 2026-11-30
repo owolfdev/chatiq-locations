@@ -1,6 +1,7 @@
 export const maxDuration = 60;
 
 import { loadPlacePage } from "@/lib/auth/load-place-page";
+import { readableStoreError } from "@/lib/supabase/errors";
 import { getPlaceLogo, listPromotionsForPlace } from "@/lib/supabase/store";
 
 import { PromotionsClient } from "./promotions-client";
@@ -40,7 +41,9 @@ export default async function PromotionsPage({ searchParams }: Props) {
     promotions = await listPromotionsForPlace(loaded.place.id);
     logoUrl = (await getPlaceLogo(loaded.place.id)).image_url;
   } catch (e) {
-    loadError = e instanceof Error ? e.message : "Could not load promotions";
+    loadError = readableStoreError(
+      e instanceof Error ? e.message : "Could not load promotions"
+    );
   }
 
   if (loadError) {

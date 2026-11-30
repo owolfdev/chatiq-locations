@@ -4,6 +4,7 @@ import {
   getMapperSessionSecret,
   readMapperSession,
 } from "@/lib/auth/mapper-session";
+import { readableStoreError } from "@/lib/supabase/errors";
 import { getPlace, listPlacesForTeam, listZonesForPlace } from "@/lib/supabase/store";
 import { MapperClient } from "./mapper-client";
 
@@ -78,7 +79,7 @@ export default async function MapPage({ searchParams }: Props) {
       <main style={{ padding: "2rem", maxWidth: 480, margin: "0 auto" }}>
         <h1 style={{ fontSize: "1.5rem" }}>Store mapper</h1>
         <p style={{ color: "#b71c1c" }}>
-          {e instanceof Error ? e.message : "Failed to load place"}
+          {readableStoreError(e instanceof Error ? e.message : "Failed to load place")}
         </p>
       </main>
     );

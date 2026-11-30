@@ -1,4 +1,5 @@
 import { createLocationsAdminClient } from "./admin";
+import { readableStoreError } from "./errors";
 import { isSupabaseConfigured } from "./env";
 import { LOCATIONS_TABLES } from "./tables";
 
@@ -19,7 +20,7 @@ export async function probeSupabasePersistence(): Promise<{
     .select("id")
     .limit(1);
   if (error) {
-    return { ok: false, error: error.message };
+    return { ok: false, error: readableStoreError(error.message) };
   }
   return { ok: true };
 }

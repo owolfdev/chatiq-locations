@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { readMapperSession, getMapperSessionSecret } from "@/lib/auth/mapper-session";
+import { readableStoreError } from "@/lib/supabase/errors";
 import { listPlacesForTeam } from "@/lib/supabase/store";
 
 import { NewStoreForm } from "./new-store-form";
@@ -27,7 +28,9 @@ export default async function HomePage() {
   try {
     places = await listPlacesForTeam({ team_id: session.team_id });
   } catch (e) {
-    loadError = e instanceof Error ? e.message : "Could not load stores";
+    loadError = readableStoreError(
+      e instanceof Error ? e.message : "Could not load stores"
+    );
   }
 
   return (
