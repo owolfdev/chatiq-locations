@@ -96,6 +96,16 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 
 ## 4) Progress Log
 
+### 2026-12-01 — Recipe list for any language
+
+**What changed:** English "how to make" still opens the recipe list with no extra call. A message in another script gets one short yes-or-no check. A recipe then uses the same ingredient list and steps. An aisle question stays with the concierge.
+
+**Next:** Ask the Gourmet demo "วิธีทำเค้กวนิลา" and confirm the list matches the English cake reply.
+
+```text
+chatiq: [###################_] ~97% -> Demo-smoke a Thai vanilla cake recipe
+```
+
 ### 2026-11-30 — Infer an aisle from What's here
 
 **What changed:** A product question still looks up real product rows. The same lookup now includes every published aisle and its What's here categories. When no product is the thing they asked for, the model infers the aisle: flour with baking supplies, plates with kitchenware. A recipe ingredient with no product row is placed the same way. A product row still wins.
