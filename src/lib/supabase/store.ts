@@ -1,3 +1,4 @@
+import { buildAisleCategoryLines } from "../zones/aisle-categories";
 import { compareZones } from "../zones/zone-order";
 import { parseZoneNumberQuery, zoneLabelNumber } from "../zones/zone-query";
 
@@ -1585,6 +1586,13 @@ export async function resolveItem(input: {
   }>;
   /** True only when a search hit the safety ceiling and some matches were left out. */
   truncated: boolean;
+  /**
+   * Every published aisle that has a What's here list.
+   * The shopper model infers from these categories when no product row matches.
+   */
+  aisle_categories: Array<{ where: string; categories: string }>;
+  /** True when the category list was cut for size. */
+  aisle_categories_truncated?: boolean;
   promotions: Array<{
     id: string;
     body: string | null;
@@ -1594,7 +1602,7 @@ export async function resolveItem(input: {
 }> {
   const query = input.item_query.trim();
   if (!query) {
-    return { matches: [], truncated: false, promotions: [] };
+    return { matches: [], truncated: false, aisle_categories: [], promotions: [] };
   }
 
   const supabase = client();
@@ -1823,7 +1831,14 @@ export async function resolveItem(input: {
     place_id: input.place_id,
     item_query: query,
   });
-  return { matches, truncated, promotions };
+  const aisleSheet = buildAisleCategoryLines([...zoneById.values()]);
+  return {
+    matches,
+    truncated,
+    aisle_categories: aisleSheet.lines,
+    ...(aisleSheet.truncated ? { aisle_categories_truncated: true } : {}),
+    promotions,
+  };
 }
 
 export async function getPlaceMap(place_id: string): Promise<{

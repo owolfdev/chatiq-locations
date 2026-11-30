@@ -1,7 +1,7 @@
 # Mission: Locations sibling v1 (`chatiq-locations`)
 
 Last updated: 2026-11-30  
-Status: **Sibling live** (pilots + concierge + vision draft + album mapper UX + recipe shopping list + aisle-sign What's here + manual zone GPS + "what's on aisle 5"). Next: capture a zone location while standing in the aisle, then publish the aisle text from somewhere else and confirm the pin did not move.
+Status: **Sibling live** (pilots + concierge + vision draft + album mapper UX + recipe shopping list + aisle-sign What's here + manual zone GPS + "what's on aisle 5" + category inference from What's here). Next: ask the Gourmet demo for plates and for flour, and confirm a real product row still wins when one exists.
 
 Owner: Engineering
 
@@ -21,7 +21,7 @@ Owner: Engineering
 
 ## Resume here (next session)
 
-**Next action (2026-11-27):** Phone-smoke an aisle sign: blank aisle, Read aisle sign, confirm the number and What's here list, Save zone, then ask the bot for one word on the sign. Recipe demo-smoke and promotion phone-smoke are still open.
+**Next action (2026-11-30):** On the Gourmet demo, ask for plates and for flour. The answer should name the What's here category and the aisle. A saved product row should still be named instead of the category.
 
 ChatIQ env: `LOCATIONS_RUNTIME=sibling`, URL, token (Open mapper passes `access_token`). Sibling: `OPENAI_API_KEY`, same service/mapper token.
 
@@ -95,6 +95,17 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 - Requiring complete floor plans before any shopper answer
 
 ## 4) Progress Log
+
+### 2026-11-30 — Infer an aisle from What's here
+
+**What changed:** A product question still looks up real product rows. The same lookup now includes every published aisle and its What's here categories. When no product is the thing they asked for, the model infers the aisle: flour with baking supplies, plates with kitchenware. A recipe ingredient with no product row is placed the same way. A product row still wins.
+
+**Next:** On the Gourmet demo, ask for plates and for flour. Then add one product row and confirm that product is the answer.
+
+```text
+chatiq-locations: [###################_] ~97% -> Demo-smoke plates from kitchenware
+chatiq: [###################_] ~97% -> Demo-smoke plates from kitchenware
+```
 
 ### 2026-11-30 — Ask what is on an aisle
 
