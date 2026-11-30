@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { readMapperSession, getMapperSessionSecret } from "@/lib/auth/mapper-session";
 import { listPlacesForTeam } from "@/lib/supabase/store";
 
+import { NewStoreForm } from "./new-store-form";
 import { OpenStoreForm } from "./open-store-form";
 
 export default async function HomePage() {
@@ -49,12 +50,16 @@ export default async function HomePage() {
       </p>
       {loadError ? <p style={{ color: "#b71c1c" }}>{loadError}</p> : null}
       {places.length === 0 && !loadError ? (
-        <p style={{ color: "#555" }}>No stores yet for this team.</p>
-      ) : (
+        <p style={{ color: "#555", marginTop: 0 }}>No stores yet for this team.</p>
+      ) : null}
+      {places.length > 0 ? (
         <OpenStoreForm
           places={places.map((place) => ({ id: place.id, name: place.name }))}
         />
-      )}
+      ) : null}
+      <div style={{ marginTop: 28 }}>
+        <NewStoreForm />
+      </div>
       <p style={{ marginTop: 24 }}>
         <a href="/api/auth/logout">Sign out</a>
       </p>
