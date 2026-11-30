@@ -96,6 +96,16 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 
 ## 4) Progress Log
 
+### 2026-12-01 — Recipe text follows the question
+
+**What changed:** The recipe list is written in the language of the question. Ingredient names, amounts, steps, and the short headings come back in that language. The store name stays as stored. Aisle lookup terms stay English.
+
+**Next:** Ask the Gourmet demo "巧克力蛋糕怎么做？" and confirm the list is in Chinese.
+
+```text
+chatiq: [###################_] ~97% -> Demo-smoke a Chinese chocolate cake recipe
+```
+
 ### 2026-12-01 — Recipe list for any language
 
 **What changed:** English "how to make" still opens the recipe list with no extra call. A message in another script gets one short yes-or-no check. A recipe then uses the same ingredient list and steps. An aisle question stays with the concierge.
