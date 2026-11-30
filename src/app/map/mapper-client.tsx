@@ -33,6 +33,10 @@ import { holdScreenAwake } from "@/lib/survey/screen-awake";
 import { compressImageForUpload } from "@/lib/vision/compress-image-client";
 import { MAX_PROCESS_PHOTOS } from "@/lib/vision/constants";
 import {
+  findSimilarZones,
+  mergeZoneContent,
+} from "@/lib/zones/similar-zones";
+import {
   applySummaryEntries,
   splitSummaryEntries,
   type SummaryMode,
@@ -140,6 +144,7 @@ export function MapperClient(props: Props) {
   const [zones, setZones] = useState(props.initialZones);
   const [text, setText] = useState("");
   const [activeZoneId, setActiveZoneId] = useState<string | null>(null);
+  const [similarZones, setSimilarZones] = useState<ZoneListRow[] | null>(null);
   const [zoneType, setZoneType] = useState("aisle");
   const [zoneLabel, setZoneLabel] = useState("");
   const [zoneSummary, setZoneSummary] = useState("");
@@ -370,30 +375,65 @@ export function MapperClient(props: Props) {
     });
   }
 
+  function commitZone(target?: ZoneListRow) {
+    const merging = Boolean(target);
+    const merged = target
+      ? mergeZoneContent(target, { description: zoneSummary, note: zoneNote })
+      : null;
+    const type = target?.zone_type || zoneType;
+    const label = target?.zone_label || zoneLabel.trim();
+    const description = merged?.description ?? zoneSummary;
+    const note = merged?.note ?? zoneNote;
+    const keepExistingPin =
+      Boolean(target) && target?.latitude != null && target?.longitude != null;
+    setSimilarZones(null);
+    runBusy(
+      "save-zone",
+      merging ? `Merging into ${type} ${label}…` : activeZoneId ? "Saving zone…" : "Creating zone…",
+      async () => {
+        const res = await saveMapperZone({
+          place_id: props.placeId,
+          zone_type: type,
+          zone_label: label,
+          zone_description: description,
+          near_landmark: note,
+          ...(!keepExistingPin && zoneLocation ? { location: zoneLocation } : {}),
+        });
+        if (!res.ok) {
+          setError(res.error);
+          setStatus(null);
+          return;
+        }
+        setZones(res.zones);
+        setActiveZoneId(res.zone.id);
+        setInspectId(res.zone.id);
+        setZoneType(res.zone.zone_type);
+        setZoneLabel(res.zone.zone_label);
+        if (merged) {
+          setZoneSummary(description);
+          setZoneNote(note);
+        }
+        setStatus(
+          merging
+            ? `Merged into ${res.zone.zone_type} ${res.zone.zone_label}`
+            : `Zone saved · ${res.zone.zone_type} ${res.zone.zone_label}`
+        );
+      }
+    );
+  }
+
   function onSaveZone() {
     if (!zoneLabel.trim()) {
       setError("Enter a zone type and label");
       return;
     }
-    runBusy("save-zone", activeZoneId ? "Saving zone…" : "Creating zone…", async () => {
-      const res = await saveMapperZone({
-        place_id: props.placeId,
-        zone_type: zoneType,
-        zone_label: zoneLabel.trim(),
-        zone_description: zoneSummary,
-        near_landmark: zoneNote,
-        ...(zoneLocation ? { location: zoneLocation } : {}),
-      });
-      if (!res.ok) {
-        setError(res.error);
-        setStatus(null);
-        return;
-      }
-      setZones(res.zones);
-      setActiveZoneId(res.zone.id);
-      setInspectId(res.zone.id);
-      setStatus(`Zone saved · ${res.zone.zone_type} ${res.zone.zone_label}`);
-    });
+    const matches = findSimilarZones(zones, zoneType, zoneLabel, activeZoneId);
+    if (matches.length) {
+      setSimilarZones(matches);
+      setError(null);
+      return;
+    }
+    commitZone();
   }
 
   function onRenameZone() {
@@ -1338,6 +1378,43 @@ export function MapperClient(props: Props) {
             </button>
           </div>
         </section>
+      ) : null}
+
+      {similarZones ? (
+        <div role="dialog" aria-modal="true" aria-labelledby="similar-zone-title" style={workingOverlay}>
+          <div style={{ ...workingCard, textAlign: "left" }}>
+            <p id="similar-zone-title" style={{ margin: 0, fontSize: 22, fontWeight: 700, lineHeight: 1.25 }}>
+              A similar zone already exists
+            </p>
+            <p style={{ margin: "8px 0 0", color: "#444", fontSize: 16, lineHeight: 1.4 }}>
+              {zoneType} {zoneLabel.trim()} is close to{" "}
+              {similarZones.length === 1 ? "this zone" : "these zones"}. Merge adds what’s here onto the existing name.
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 16 }}>
+              {similarZones.map((zone) => (
+                <button
+                  key={zone.id}
+                  type="button"
+                  onClick={() => commitZone(zone)}
+                  style={stepBtn}
+                >
+                  Merge into {zone.zone_type} {zone.zone_label}
+                </button>
+              ))}
+              {similarZones.some(
+                (zone) =>
+                  zone.zone_type !== zoneType || zone.zone_label !== zoneLabel.trim()
+              ) ? (
+                <button type="button" onClick={() => commitZone()} style={{ ...secondaryBtn, width: "100%" }}>
+                  {activeZoneId ? "Save as a separate zone" : "Create a separate zone"}
+                </button>
+              ) : null}
+              <button type="button" onClick={() => setSimilarZones(null)} style={{ ...secondaryBtn, width: "100%" }}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {showWorking ? (
