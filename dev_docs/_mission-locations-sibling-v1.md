@@ -96,6 +96,16 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 
 ## 4) Progress Log
 
+### 2026-12-02 — A recipe keeps a real product and drops a near-miss
+
+**What changed:** The recipe list no longer prints the first word hit. One check sees the candidates and the aisle categories. Brown cane sugar stays. Brown rice and a butter pancake mix do not. An ingredient with no real home stays blank.
+
+**Next:** Ask the Gourmet demo for chocolate chip cookies. Brown sugar should not land on the rice aisle.
+
+```text
+chatiq: [###################_] ~97% -> Demo-smoke cookie ingredients
+```
+
 ### 2026-12-02 — Recipe lines omit an unknown aisle
 
 **What changed:** A recipe ingredient with a known aisle or section still names it. A section reads as "in the produce section." An ingredient with no location is listed by name only. If any ingredient has no location, the list ends by asking the shopper to check with a staff member nearby. The words "published map" are not used.
