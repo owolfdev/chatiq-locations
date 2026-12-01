@@ -96,6 +96,16 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 
 ## 4) Progress Log
 
+### 2026-12-02 — The shopper model calls the recipe list
+
+**What changed:** A recipe is no longer opened by an English word list before the conversation is read. The store assistant reads the thread, chooses the dish and the language of the latest message, and calls the recipe list. That call looks up aisles and prints the list. A vague hint can be answered with "Do you want a recipe?"
+
+**Next:** On the Gourmet demo, ask how to make a lemon cake, then "do you have a recipe?", then ask why the language is wrong if it switches.
+
+```text
+chatiq: [###################_] ~97% -> Demo-smoke a lemon cake follow-up
+```
+
 ### 2026-12-01 — Recipe text follows the question
 
 **What changed:** The recipe list is written in the language of the question. Ingredient names, amounts, steps, and the short headings come back in that language. The store name stays as stored. Aisle lookup terms stay English.
