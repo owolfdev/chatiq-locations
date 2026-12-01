@@ -96,6 +96,16 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 
 ## 4) Progress Log
 
+### 2026-12-02 — A recipe aisle survives extra category words
+
+**What changed:** A live chocolate-cookie list left every ingredient blank. The placement was dropped when the aisle text carried the sign words with it. The aisle is kept when it is a real returned place. Sign text that names the food, such as FLOUR or SUGAR, still counts. A pancake mix still does not count as butter.
+
+**Next:** Ask the Gourmet demo for chocolate cookies again. Flour and sugar should name aisle 31. Butter stays blank if the only product is pancake mix.
+
+```text
+chatiq: [###################_] ~97% -> Demo-smoke cookie ingredients
+```
+
 ### 2026-12-02 — A recipe keeps a real product and drops a near-miss
 
 **What changed:** The recipe list no longer prints the first word hit. One check sees the candidates and the aisle categories. Brown cane sugar stays. Brown rice and a butter pancake mix do not. An ingredient with no real home stays blank.
