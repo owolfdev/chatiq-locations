@@ -96,6 +96,16 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 
 ## 4) Progress Log
 
+### 2026-12-02 — Recipe lines omit an unknown aisle
+
+**What changed:** A recipe ingredient with a known aisle or section still names it. A section reads as "in the produce section." An ingredient with no location is listed by name only. If any ingredient has no location, the list ends by asking the shopper to check with a staff member nearby. The words "published map" are not used.
+
+**Next:** Ask the Gourmet demo for a chili recipe and confirm unmapped ingredients have no aisle phrase.
+
+```text
+chatiq: [###################_] ~97% -> Demo-smoke a chili recipe list
+```
+
 ### 2026-12-02 — The shopper model calls the recipe list
 
 **What changed:** A recipe is no longer opened by an English word list before the conversation is read. The store assistant reads the thread, chooses the dish and the language of the latest message, and calls the recipe list. That call looks up aisles and prints the list. A vague hint can be answered with "Do you want a recipe?"
