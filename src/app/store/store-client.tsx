@@ -13,6 +13,7 @@ type Props = {
   placeWebsite: string | null;
   placeContact: string | null;
   placeNotes: string | null;
+  placeCategory: string | null;
 };
 
 export function StoreClient(props: Props) {
@@ -22,17 +23,18 @@ export function StoreClient(props: Props) {
   const [website, setWebsite] = useState(props.placeWebsite || "");
   const [contact, setContact] = useState(props.placeContact || "");
   const [notes, setNotes] = useState(props.placeNotes || "");
+  const [category, setCategory] = useState(props.placeCategory || "");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   function onSave() {
     if (!name.trim()) {
-      setError("Enter a store name");
+      setError("Enter a place name");
       return;
     }
     setError(null);
-    setStatus("Saving store…");
+    setStatus("Saving place…");
     startTransition(async () => {
       const res = await saveMapperPlace({
         place_id: props.placeId,
@@ -42,6 +44,7 @@ export function StoreClient(props: Props) {
         website,
         contact,
         notes,
+        category,
       });
       if (!res.ok) {
         setError(res.error);
@@ -54,18 +57,19 @@ export function StoreClient(props: Props) {
       setWebsite(res.place.website || "");
       setContact(res.place.contact || "");
       setNotes(res.place.notes || "");
-      setStatus("Store saved");
+      setCategory(res.place.category || "");
+      setStatus("Place saved");
     });
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <header>
-        <p style={eyebrow}>Store</p>
-        <h1 style={{ margin: "0 0 4px", fontSize: "1.75rem" }}>{name || "Store"}</h1>
+        <p style={eyebrow}>Place</p>
+        <h1 style={{ margin: "0 0 4px", fontSize: "1.75rem" }}>{name || "Place"}</h1>
         <PlaceNav placeId={props.placeId} current="store" />
         <p style={{ margin: "10px 0 0", fontSize: 14 }}>
-          <a href="/">All stores</a>
+          <a href="/">All places</a>
           {" · "}
           <a href="/api/auth/logout">Sign out</a>
         </p>
@@ -73,14 +77,14 @@ export function StoreClient(props: Props) {
 
       <section style={card}>
         <p style={{ ...hint, marginTop: 0 }}>
-          Details for this branch. Aisle notes stay on the map.
+          Details for this place. Zone notes stay on the map.
         </p>
         <label style={label}>
           Name
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            aria-label="Store name"
+            aria-label="Place name"
             style={{ ...input, width: "100%", marginTop: 6 }}
           />
         </label>
@@ -90,7 +94,7 @@ export function StoreClient(props: Props) {
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             placeholder="3522 Lat Phrao Rd, Bang Kapi, Bangkok"
-            aria-label="Store address"
+            aria-label="Place address"
             rows={2}
             style={{ ...input, width: "100%", marginTop: 6, resize: "vertical" }}
           />
@@ -101,7 +105,7 @@ export function StoreClient(props: Props) {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="02 000 0000"
-            aria-label="Store phone"
+            aria-label="Place phone"
             inputMode="tel"
             style={{ ...input, width: "100%", marginTop: 6 }}
           />
@@ -112,7 +116,7 @@ export function StoreClient(props: Props) {
             value={website}
             onChange={(e) => setWebsite(e.target.value)}
             placeholder="https://example.com"
-            aria-label="Store website"
+            aria-label="Place website"
             inputMode="url"
             style={{ ...input, width: "100%", marginTop: 6 }}
           />
@@ -122,8 +126,8 @@ export function StoreClient(props: Props) {
           <input
             value={contact}
             onChange={(e) => setContact(e.target.value)}
-            placeholder="Store desk or an email"
-            aria-label="Store contact"
+            placeholder="Front desk or an email"
+            aria-label="Place contact"
             style={{ ...input, width: "100%", marginTop: 6 }}
           />
         </label>
@@ -132,10 +136,20 @@ export function StoreClient(props: Props) {
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Open until 10pm. Parking is behind the store."
-            aria-label="Store notes"
+            placeholder="Open until 10pm. Parking is behind the building."
+            aria-label="Place notes"
             rows={2}
             style={{ ...input, width: "100%", marginTop: 6, resize: "vertical" }}
+          />
+        </label>
+        <label style={{ ...label, marginTop: 10 }}>
+          Category
+          <input
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            placeholder="store or mall"
+            aria-label="Place category"
+            style={{ ...input, width: "100%", marginTop: 6 }}
           />
         </label>
         <button
@@ -145,7 +159,7 @@ export function StoreClient(props: Props) {
           aria-busy={pending}
           style={{ ...primaryBtn, marginTop: 10 }}
         >
-          {pending ? "Saving…" : "Save store"}
+          {pending ? "Saving…" : "Save place"}
         </button>
         {pending && status ? (
           <p role="status" aria-live="polite" style={{ ...hint, color: "#111", fontWeight: 600 }}>

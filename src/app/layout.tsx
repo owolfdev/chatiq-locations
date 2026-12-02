@@ -4,9 +4,9 @@ import { RegisterPwa } from "@/components/register-pwa";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Store mapper",
-  description: "Map store aisles for your team",
-  applicationName: "ChatIQ Store Mapper",
+  title: "Place mapper",
+  description: "Map zones for your team",
+  applicationName: "ChatIQ Place Mapper",
   appleWebApp: {
     capable: true,
     title: "Mapper",

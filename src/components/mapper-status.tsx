@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 export function MapperStatus(props: { title: string; detail: string }) {
   return (
     <main style={shell}>
-      <p style={eyebrow}>Store mapper</p>
+      <p style={eyebrow}>Place mapper</p>
       <h1 style={title}>{props.title}</h1>
       <p className="mapper-pulse" role="status" aria-live="polite" style={detail}>
         {props.detail}

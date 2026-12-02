@@ -6,8 +6,8 @@ export function readableStoreError(message: string): string {
       text
     )
   ) {
-    return "The store database did not respond. Try again in a moment.";
+    return "The place database did not respond. Try again in a moment.";
   }
   if (text.length > 240) return `${text.slice(0, 240)}…`;
-  return text || "Could not reach the store database.";
+  return text || "Could not reach the place database.";
 }

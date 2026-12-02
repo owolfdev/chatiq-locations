@@ -6,6 +6,7 @@ import {
   createPlace,
   getCoverage,
   getPlaceContext,
+  getPlaceDirectory,
   getPlaceMap,
   bindBotToPlace,
   listPlacesForBot,
@@ -312,6 +313,14 @@ export async function executeLocationsCommand(
           );
         }
         data = await resolveItem({ place_id, item_query });
+        break;
+      }
+      case "map.directory": {
+        const place_id = slotString(slots, "place_id");
+        if (!place_id) {
+          throw new LocationsStoreError("place_id required", "INVALID_REQUEST");
+        }
+        data = await getPlaceDirectory(place_id);
         break;
       }
       case "map.coverage": {

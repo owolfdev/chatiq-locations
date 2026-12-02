@@ -214,7 +214,7 @@ export function PromotionsClient(props: Props) {
           return;
         }
         setLogoUrl(res.logo.image_url);
-        setStatus("Store logo saved");
+        setStatus("Place logo saved");
       });
     };
     reader.readAsDataURL(file);
@@ -229,7 +229,7 @@ export function PromotionsClient(props: Props) {
         return;
       }
       setLogoUrl(null);
-      setStatus("Store logo removed");
+      setStatus("Place logo removed");
     });
   }
 
@@ -261,16 +261,16 @@ export function PromotionsClient(props: Props) {
         <h1 style={{ margin: "0 0 4px", fontSize: "1.75rem" }}>{props.placeName}</h1>
         <PlaceNav placeId={props.placeId} current="promotions" />
         <p style={{ margin: "10px 0 0", fontSize: 14 }}>
-          <a href="/">All stores</a>
+          <a href="/">All places</a>
           {" · "}
           <a href="/api/auth/logout">Sign out</a>
         </p>
       </header>
 
       <section style={card}>
-        <label style={label}>Store logo</label>
+        <label style={label}>Place logo</label>
         <p style={{ ...hint, marginTop: 0 }}>
-          The branding image for this branch. Generated pictures are asked to include it.
+          The branding image for this place. Generated pictures are asked to include it.
         </p>
         {logoUrl ? (
           <img
@@ -285,7 +285,7 @@ export function PromotionsClient(props: Props) {
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              aria-label="Store logo"
+              aria-label="Place logo"
               style={{ display: "none" }}
               onChange={(e) => {
                 onLogo(e.target.files?.[0] ?? null);

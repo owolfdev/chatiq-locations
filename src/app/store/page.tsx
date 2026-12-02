@@ -21,10 +21,10 @@ export default async function StorePage({ searchParams }: Props) {
   if (!loaded.ok) {
     return (
       <main style={frame}>
-        <h1 style={{ fontSize: "1.5rem" }}>Store</h1>
+        <h1 style={{ fontSize: "1.5rem" }}>Place</h1>
         <p style={{ color: "#b71c1c" }}>{loaded.error}</p>
         <p>
-          <a href="/">Back to your stores</a>
+          <a href="/">Back to your places</a>
         </p>
       </main>
     );
@@ -40,6 +40,7 @@ export default async function StorePage({ searchParams }: Props) {
         placeWebsite={loaded.place.website}
         placeContact={loaded.place.contact}
         placeNotes={loaded.place.notes}
+        placeCategory={loaded.place.category}
       />
     </main>
   );

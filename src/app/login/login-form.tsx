@@ -41,13 +41,13 @@ export function LoginForm(props: { next: string; configured: boolean }) {
     const openingStore = props.next.startsWith("/map");
     return (
       <MapperStatus
-        title={phase === "signin" ? "Sign in" : openingStore ? "Store mapper" : "Your stores"}
+        title={phase === "signin" ? "Sign in" : openingStore ? "Place mapper" : "Your places"}
         detail={
           phase === "signin"
             ? "Signing in…"
             : openingStore
-              ? "Opening store…"
-              : "Opening your stores…"
+              ? "Opening place…"
+              : "Opening your places…"
         }
       />
     );
@@ -55,10 +55,10 @@ export function LoginForm(props: { next: string; configured: boolean }) {
 
   return (
     <main style={shell}>
-      <p style={eyebrow}>Store mapper</p>
+      <p style={eyebrow}>Place mapper</p>
       <h1 style={{ margin: "0 0 8px", fontSize: "1.75rem" }}>Sign in</h1>
       <p style={{ margin: "0 0 20px", color: "#555", lineHeight: 1.45 }}>
-        Use your ChatIQ email and password. This opens your team’s stores.
+        Use your ChatIQ email and password. This opens your team’s places.
       </p>
       {props.configured ? (
         <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>

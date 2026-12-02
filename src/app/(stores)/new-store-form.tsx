@@ -28,23 +28,23 @@ export function NewStoreForm() {
   return (
     <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <label style={label}>
-        New store
+        New place
         <input
           name="name"
           value={name}
           required
           maxLength={120}
-          placeholder="Store name"
-          aria-label="New store name"
+          placeholder="Place name"
+          aria-label="New place name"
           onChange={(e) => setName(e.target.value)}
           style={input}
         />
       </label>
       <button type="submit" disabled={pending || !name.trim()} style={button}>
-        {pending ? "Creating…" : "New store"}
+        {pending ? "Creating…" : "New place"}
       </button>
       <p style={hint}>
-        This adds a store for your team. A bot stays on its current store until you bind it in ChatIQ.
+        This adds a place for your team. A bot stays on its current place until you bind it in ChatIQ.
       </p>
       {error ? <p style={{ color: "#b71c1c", margin: 0 }}>{error}</p> : null}
     </form>

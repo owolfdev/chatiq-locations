@@ -10,7 +10,7 @@ export async function createMapperStore(
   if (!session) return { ok: false, error: "Sign in again." };
 
   const trimmed = name.trim();
-  if (!trimmed) return { ok: false, error: "Enter a store name." };
+  if (!trimmed) return { ok: false, error: "Enter a place name." };
   if (trimmed.length > 120) return { ok: false, error: "Keep the name to 120 characters." };
 
   try {

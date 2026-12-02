@@ -21,7 +21,7 @@ Owner: Engineering
 
 ## Resume here (next session)
 
-**Next action (2026-11-30):** On the Gourmet demo, ask for plates and for flour. The answer should name the What's here category and the aisle. A saved product row should still be named instead of the category.
+**Next action (2026-12-03):** Apply `supabase/migrations/20261203000000_place_directory.sql` in the SQL editor. Then ask the Gourmet demo what is here. The reply should list the published aisles. A mall zone with a category groups under that heading, and a launch keyword prints as demo:keyword.
 
 ChatIQ env: `LOCATIONS_RUNTIME=sibling`, URL, token (Open mapper passes `access_token`). Sibling: `OPENAI_API_KEY`, same service/mapper token.
 
@@ -95,6 +95,17 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 - Requiring complete floor plans before any shopper answer
 
 ## 4) Progress Log
+
+### 2026-12-03 — A place has a directory
+
+**What changed:** The mapper says place. A zone can be a shop or a facility. A place and a zone can have a category. Asking what is here prints the published zones: a flat aisle list, or groups such as Clothing when a zone has a category. A zone can point at another place and show demo:keyword. Sending that keyword still uses the existing demo switch.
+
+**Next:** Apply `supabase/migrations/20261203000000_place_directory.sql` in the SQL editor, then ask the Gourmet demo what is here.
+
+```text
+chatiq-locations: [###################_] ~97% -> Apply directory SQL, then ask what is here
+chatiq: [###################_] ~97% -> Apply directory SQL, then ask what is here
+```
 
 ### 2026-12-02 — A recipe aisle survives extra category words
 

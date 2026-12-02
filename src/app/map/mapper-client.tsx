@@ -149,6 +149,10 @@ export function MapperClient(props: Props) {
   const [zoneLabel, setZoneLabel] = useState("");
   const [zoneSummary, setZoneSummary] = useState("");
   const [zoneNote, setZoneNote] = useState("");
+  const [zonePlacement, setZonePlacement] = useState("");
+  const [zoneCategory, setZoneCategory] = useState("");
+  const [linkedPlaceId, setLinkedPlaceId] = useState("");
+  const [launchKeyword, setLaunchKeyword] = useState("");
   const [zoneLocation, setZoneLocation] = useState<{
     latitude: number;
     longitude: number;
@@ -260,6 +264,10 @@ export function MapperClient(props: Props) {
     setZoneLabel(z.zone_label);
     setZoneSummary(z.zone_description || "");
     setZoneNote(z.near_landmark || "");
+    setZonePlacement(z.placement_note || "");
+    setZoneCategory(z.category || "");
+    setLinkedPlaceId(z.linked_place_id || "");
+    setLaunchKeyword(z.launch_keyword || "");
     setZoneLocation(
       z.latitude != null && z.longitude != null
         ? {
@@ -280,6 +288,10 @@ export function MapperClient(props: Props) {
         zoneLabel.trim() ||
         zoneSummary.trim() ||
         zoneNote.trim() ||
+        zonePlacement.trim() ||
+        zoneCategory.trim() ||
+        linkedPlaceId ||
+        launchKeyword.trim() ||
         zoneLocation ||
         summaryInput.trim()
     );
@@ -291,6 +303,10 @@ export function MapperClient(props: Props) {
     setZoneLabel("");
     setZoneSummary("");
     setZoneNote("");
+    setZonePlacement("");
+    setZoneCategory("");
+    setLinkedPlaceId("");
+    setLaunchKeyword("");
     setZoneLocation(null);
     setInspectId(null);
     setInspectItems([]);
@@ -397,6 +413,10 @@ export function MapperClient(props: Props) {
           zone_label: label,
           zone_description: description,
           near_landmark: note,
+          placement_note: zonePlacement,
+          category: zoneCategory,
+          linked_place_id: linkedPlaceId,
+          launch_keyword: launchKeyword,
           ...(!keepExistingPin && zoneLocation ? { location: zoneLocation } : {}),
         });
         if (!res.ok) {
@@ -920,22 +940,22 @@ export function MapperClient(props: Props) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <header>
-        <p style={eyebrow}>Store mapper</p>
+        <p style={eyebrow}>Place mapper</p>
         <h1 style={{ margin: "0 0 4px", fontSize: "1.75rem" }}>{props.placeName}</h1>
         <PlaceNav placeId={props.placeId} current="map" />
         {props.places.length > 0 ? (
           <label style={{ display: "block", marginTop: 12, fontSize: 14 }}>
-            Store
+            Place
             <select
               value={props.placeId}
-              aria-label="Store"
+              aria-label="Place"
               onChange={(e) => {
                 const id = e.target.value;
                 if (!id || id === props.placeId) return;
                 const place = props.places.find((row) => row.id === id);
                 setLeaving({
-                  title: place?.name || "Store",
-                  detail: "Opening store…",
+                  title: place?.name || "Place",
+                  detail: "Opening place…",
                 });
                 router.push(`/map?place_id=${encodeURIComponent(id)}`);
               }}
@@ -954,11 +974,11 @@ export function MapperClient(props: Props) {
             href="/"
             onClick={(e) => {
               e.preventDefault();
-              setLeaving({ title: "Your stores", detail: "Loading your stores…" });
+              setLeaving({ title: "Your places", detail: "Loading your places…" });
               router.push("/");
             }}
           >
-            All stores
+            All places
           </a>
           {" · "}
           <a href="/api/auth/logout">Sign out</a>
@@ -974,7 +994,7 @@ export function MapperClient(props: Props) {
             : poseError || "Waiting for GPS…"}
         </div>
         <div style={{ color: "#888", fontSize: 14, marginTop: 4 }}>
-          Capture the zone location while you are standing in the aisle. Publishing later does not move it.
+          Capture the zone location while you are standing there. Publishing later does not move it.
         </div>
       </section>
 
@@ -1013,12 +1033,14 @@ export function MapperClient(props: Props) {
               <option value="aisle">aisle</option>
               <option value="section">section</option>
               <option value="shelf">shelf</option>
+              <option value="shop">shop</option>
+              <option value="facility">facility</option>
             </select>
             <input
               ref={zoneLabelRef}
               value={zoneLabel}
               onChange={(e) => setZoneLabel(e.target.value)}
-              placeholder="9 or Frozen foods"
+              placeholder="9, Frozen foods, or Adidas"
               aria-label="Zone label"
               style={{ ...input, flex: 1 }}
             />
@@ -1178,6 +1200,57 @@ export function MapperClient(props: Props) {
             style={{ ...input, width: "100%", marginTop: 6, resize: "vertical" }}
           />
         </label>
+        <label style={{ ...label, marginTop: 10 }}>
+          Category
+          <input
+            value={zoneCategory}
+            onChange={(e) => setZoneCategory(e.target.value)}
+            placeholder="Clothing, Food, Household"
+            aria-label="Zone category"
+            style={{ ...input, width: "100%", marginTop: 6 }}
+          />
+        </label>
+        <label style={{ ...label, marginTop: 10 }}>
+          Where in the place
+          <input
+            value={zonePlacement}
+            onChange={(e) => setZonePlacement(e.target.value)}
+            placeholder="second floor"
+            aria-label="Where in the place"
+            style={{ ...input, width: "100%", marginTop: 6 }}
+          />
+        </label>
+        <label style={{ ...label, marginTop: 10 }}>
+          Linked place
+          <select
+            value={linkedPlaceId}
+            onChange={(e) => setLinkedPlaceId(e.target.value)}
+            aria-label="Linked place"
+            style={{ ...input, width: "100%", marginTop: 6 }}
+          >
+            <option value="">None</option>
+            {props.places
+              .filter((place) => place.id !== props.placeId)
+              .map((place) => (
+                <option key={place.id} value={place.id}>
+                  {place.name}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label style={{ ...label, marginTop: 10 }}>
+          Launch keyword
+          <input
+            value={launchKeyword}
+            onChange={(e) => setLaunchKeyword(e.target.value)}
+            placeholder="gourmet"
+            aria-label="Launch keyword"
+            style={{ ...input, width: "100%", marginTop: 6 }}
+          />
+        </label>
+        <p style={hint}>
+          The keyword opens the linked place. The shopper sends demo:keyword, and that keyword must already be on this bot.
+        </p>
         <div style={stepBlock}>
           <div style={stepHead}>
             <span style={stepNum}>3</span>

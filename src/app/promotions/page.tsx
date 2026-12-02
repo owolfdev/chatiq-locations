@@ -28,7 +28,7 @@ export default async function PromotionsPage({ searchParams }: Props) {
         <h1 style={{ fontSize: "1.5rem" }}>Promotions</h1>
         <p style={{ color: "#b71c1c" }}>{loaded.error}</p>
         <p>
-          <a href="/">Back to your stores</a>
+          <a href="/">Back to your places</a>
         </p>
       </main>
     );

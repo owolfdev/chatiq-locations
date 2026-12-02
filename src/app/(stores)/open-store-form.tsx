@@ -21,13 +21,13 @@ export function OpenStoreForm(props: {
   }
 
   if (openingName) {
-    return <MapperStatus title={openingName} detail="Opening store…" />;
+    return <MapperStatus title={openingName} detail="Opening place…" />;
   }
 
   return (
     <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <label style={label}>
-        Store
+        Place
         <select
           name="place_id"
           value={placeId}
@@ -43,7 +43,7 @@ export function OpenStoreForm(props: {
         </select>
       </label>
       <button type="submit" style={button}>
-        Open store
+        Open place
       </button>
     </form>
   );

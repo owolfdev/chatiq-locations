@@ -261,7 +261,7 @@ export async function clearMapperZoneItems(input: {
   }
 }
 
-/** Store-level details. Empty strings clear optional fields. */
+/** Place details. Empty strings clear optional fields. */
 export async function saveMapperPlace(input: {
   place_id: string;
   name: string;
@@ -270,6 +270,7 @@ export async function saveMapperPlace(input: {
   website?: string | null;
   contact?: string | null;
   notes?: string | null;
+  category?: string | null;
 }): Promise<
   | {
       ok: true;
@@ -281,6 +282,7 @@ export async function saveMapperPlace(input: {
         website: string | null;
         contact: string | null;
         notes: string | null;
+        category: string | null;
       };
     }
   | { ok: false; error: string }
@@ -289,7 +291,7 @@ export async function saveMapperPlace(input: {
     const denied = await guardPlace(input.place_id);
     if (denied) return { ok: false, error: denied };
     const name = input.name.trim();
-    if (!name) return { ok: false, error: "Enter a store name" };
+    if (!name) return { ok: false, error: "Enter a place name" };
     const place = await updatePlace({
       place_id: input.place_id,
       name,
@@ -298,6 +300,7 @@ export async function saveMapperPlace(input: {
       website: input.website ?? "",
       contact: input.contact ?? "",
       notes: input.notes ?? "",
+      category: input.category ?? "",
     });
     return {
       ok: true,
@@ -309,12 +312,13 @@ export async function saveMapperPlace(input: {
         website: place.website,
         contact: place.contact,
         notes: place.notes,
+        category: place.category,
       },
     };
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Save store failed",
+      error: e instanceof Error ? e.message : "Save place failed",
     };
   }
 }
@@ -328,7 +332,15 @@ export async function saveMapperZone(input: {
   zone_description?: string | null;
   /** Directions for finding this area. Empty clears them. */
   near_landmark?: string | null;
-  /** Captured while standing in the aisle. Omit to leave a stored pin unchanged. */
+  /** Floor or other short place phrase. Empty clears it. */
+  placement_note?: string | null;
+  /** Directory group, such as Clothing. Empty clears it. */
+  category?: string | null;
+  /** Another place this zone opens. Empty clears it. */
+  linked_place_id?: string | null;
+  /** demo: keyword for the linked place. Empty clears it. */
+  launch_keyword?: string | null;
+  /** Captured while standing in the zone. Omit to leave a stored pin unchanged. */
   location?: ZoneLocation | null;
 }): Promise<
   | {
@@ -349,6 +361,10 @@ export async function saveMapperZone(input: {
       zone_label: input.zone_label,
       zone_description: input.zone_description ?? "",
       near_landmark: input.near_landmark ?? "",
+      placement_note: input.placement_note ?? "",
+      category: input.category ?? "",
+      linked_place_id: input.linked_place_id ?? "",
+      launch_keyword: input.launch_keyword ?? "",
       location: input.location,
     });
     await publishZone({ team_id: place.team_id, zone_id: zone.id });

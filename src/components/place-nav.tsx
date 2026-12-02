@@ -2,7 +2,7 @@ import Link from "next/link";
 
 const ITEMS = [
   { id: "map", label: "Map" },
-  { id: "store", label: "Store" },
+  { id: "store", label: "Place" },
   { id: "promotions", label: "Promotions" },
 ] as const;
 

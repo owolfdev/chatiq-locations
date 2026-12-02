@@ -18,6 +18,7 @@ export function formatZoneWhere(zoneType: string, zoneLabel: string): string {
   if (type === "aisle") return `Aisle ${label}`;
   if (type === "section") return `${label} section`;
   if (type === "shelf") return `${label} shelf`;
+  if (type === "shop" || type === "facility") return label;
   return `${type} ${label}`.trim();
 }
 

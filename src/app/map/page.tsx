@@ -22,7 +22,7 @@ export default async function MapPage({ searchParams }: Props) {
     if (sessionRequired) redirect("/");
     return (
       <main style={{ padding: "2rem", maxWidth: 480, margin: "0 auto" }}>
-        <h1 style={{ fontSize: "1.5rem" }}>Store mapper</h1>
+        <h1 style={{ fontSize: "1.5rem" }}>Place mapper</h1>
         <p style={{ color: "#666" }}>
           Open a store from the home list, or add <code>?place_id=…</code> to
           the URL.
@@ -40,10 +40,10 @@ export default async function MapPage({ searchParams }: Props) {
     if (session && place.team_id !== session.team_id) {
       return (
         <main style={{ padding: "2rem", maxWidth: 480, margin: "0 auto" }}>
-          <h1 style={{ fontSize: "1.5rem" }}>Store mapper</h1>
+          <h1 style={{ fontSize: "1.5rem" }}>Place mapper</h1>
           <p style={{ color: "#b71c1c" }}>That store is not on your team.</p>
           <p>
-            <a href="/">Back to your stores</a>
+            <a href="/">Back to your places</a>
           </p>
         </main>
       );
@@ -77,7 +77,7 @@ export default async function MapPage({ searchParams }: Props) {
   } catch (e) {
     return (
       <main style={{ padding: "2rem", maxWidth: 480, margin: "0 auto" }}>
-        <h1 style={{ fontSize: "1.5rem" }}>Store mapper</h1>
+        <h1 style={{ fontSize: "1.5rem" }}>Place mapper</h1>
         <p style={{ color: "#b71c1c" }}>
           {readableStoreError(e instanceof Error ? e.message : "Failed to load place")}
         </p>

@@ -31,6 +31,7 @@ Auth: shared service token (mirror booking). Fail closed when unset.
 | `places.list` | `bot_id` | Places available for this bot |
 | `place.get_context` | `place_id` | Name, layout version id, publish freshness, zone count |
 | `map.resolve_item` | `place_id`, `item_query` | Matching zones / labels / confidence; empty → honest miss |
+| `map.directory` | `place_id` | Published zone list. Flat, or grouped when a zone has a category. A launch keyword prints as `demo:keyword` |
 | `map.resolve_category` | `place_id`, `category` | Zones for category if published |
 | `map.coverage` | `place_id` | What is published vs draft (for “we haven’t mapped X yet”) |
 

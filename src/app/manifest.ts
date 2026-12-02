@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "ChatIQ Store Mapper",
+    name: "ChatIQ Place Mapper",
     short_name: "Mapper",
-    description: "Map store aisles for your team",
+    description: "Map zones for your team",
     start_url: "/",
     scope: "/",
     display: "standalone",

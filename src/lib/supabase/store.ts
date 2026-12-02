@@ -1,4 +1,5 @@
 import { buildAisleCategoryLines } from "../zones/aisle-categories";
+import { formatPlaceDirectory, normalizeLaunchKeyword } from "../zones/directory";
 import { compareZones } from "../zones/zone-order";
 import { parseZoneNumberQuery, zoneLabelNumber } from "../zones/zone-query";
 
@@ -43,14 +44,15 @@ export type PlaceRow = {
   website: string | null;
   contact: string | null;
   notes: string | null;
+  category: string | null;
   is_active: boolean;
 };
 
 const PLACE_COLUMNS =
-  "id, team_id, primary_bot_id, name, address, phone, website, contact, notes, is_active";
+  "id, team_id, primary_bot_id, name, address, phone, website, contact, notes, category, is_active";
 
 const ZONE_COLUMNS =
-  "id, team_id, place_id, layout_version_id, zone_type, zone_label, zone_description, near_landmark, placement_note, latitude, longitude, location_accuracy_m, is_active";
+  "id, team_id, place_id, layout_version_id, zone_type, zone_label, zone_description, near_landmark, placement_note, category, linked_place_id, launch_keyword, latitude, longitude, location_accuracy_m, is_active";
 
 export type ZoneLocation = {
   latitude: number;
@@ -68,6 +70,9 @@ export type ZoneRow = {
   zone_description: string | null;
   near_landmark: string | null;
   placement_note: string | null;
+  category: string | null;
+  linked_place_id: string | null;
+  launch_keyword: string | null;
   latitude: number | null;
   longitude: number | null;
   location_accuracy_m: number | null;
@@ -152,6 +157,7 @@ export async function updatePlace(input: {
   website?: string | null;
   contact?: string | null;
   notes?: string | null;
+  category?: string | null;
   is_active?: boolean;
   bot_ids?: string[];
 }): Promise<PlaceRow> {
@@ -163,6 +169,7 @@ export async function updatePlace(input: {
   if (input.website !== undefined) patch.website = input.website?.trim() || null;
   if (input.contact !== undefined) patch.contact = input.contact?.trim() || null;
   if (input.notes !== undefined) patch.notes = input.notes?.trim() || null;
+  if (input.category !== undefined) patch.category = input.category?.trim() || null;
   if (input.is_active !== undefined) patch.is_active = input.is_active;
 
   const { data, error } = await supabase
@@ -605,6 +612,9 @@ export async function upsertZone(input: {
   zone_description?: string | null;
   near_landmark?: string | null;
   placement_note?: string | null;
+  category?: string | null;
+  linked_place_id?: string | null;
+  launch_keyword?: string | null;
   /** Set to write a captured pin. Omit to leave the stored pin unchanged. */
   location?: ZoneLocation | null;
 }): Promise<ZoneRow> {
@@ -626,6 +636,21 @@ export async function upsertZone(input: {
 
   const zoneType = input.zone_type.trim();
   const zoneLabel = input.zone_label.trim();
+  const launchKeyword =
+    input.launch_keyword === undefined
+      ? undefined
+      : readLaunchKeyword(input.launch_keyword);
+  const linkedPlaceId =
+    input.linked_place_id === undefined
+      ? undefined
+      : input.linked_place_id?.trim() || null;
+  if (linkedPlaceId) {
+    await assertLinkedPlace(
+      layout.place_id as string,
+      layout.team_id as string,
+      linkedPlaceId
+    );
+  }
 
   const { data: existing } = await supabase
     .from(LOCATIONS_TABLES.zones)
@@ -651,6 +676,11 @@ export async function upsertZone(input: {
     if (input.placement_note !== undefined) {
       patch.placement_note = input.placement_note?.trim() || null;
     }
+    if (input.category !== undefined) {
+      patch.category = input.category?.trim() || null;
+    }
+    if (linkedPlaceId !== undefined) patch.linked_place_id = linkedPlaceId;
+    if (launchKeyword !== undefined) patch.launch_keyword = launchKeyword;
     if (input.location !== undefined) {
       patch.latitude = input.location?.latitude ?? null;
       patch.longitude = input.location?.longitude ?? null;
@@ -684,6 +714,9 @@ export async function upsertZone(input: {
       zone_description: input.zone_description?.trim() || null,
       near_landmark: input.near_landmark?.trim() || null,
       placement_note: input.placement_note?.trim() || null,
+      category: input.category?.trim() || null,
+      linked_place_id: linkedPlaceId ?? null,
+      launch_keyword: launchKeyword ?? null,
       latitude: input.location?.latitude ?? null,
       longitude: input.location?.longitude ?? null,
       location_accuracy_m: input.location?.accuracy_m ?? null,
@@ -1035,6 +1068,65 @@ export async function listZonesForPlace(place_id: string): Promise<{
   }
   rows.sort(compareZones);
   return { layout_version_id: layout.id as string, zones: rows };
+}
+
+/** Published zones, grouped when any zone has a category. */
+export async function getPlaceDirectory(place_id: string): Promise<{
+  directory: string;
+}> {
+  const { zones } = await listZonesForPlace(place_id);
+  const supabase = client();
+  const { data: pubs, error } = await supabase
+    .from(LOCATIONS_TABLES.zonePublications)
+    .select("zone_id")
+    .eq("place_id", place_id)
+    .eq("is_current", true)
+    .eq("publication_status", "published");
+  if (error) {
+    throw new LocationsStoreError(error.message, "DIRECTORY_FAILED");
+  }
+  const published = new Set((pubs || []).map((row) => row.zone_id as string));
+  return {
+    directory: formatPlaceDirectory(zones.filter((zone) => published.has(zone.id))) ||
+      "Nothing is published here yet.",
+  };
+}
+
+function readLaunchKeyword(value: string | null): string | null {
+  if (!value?.trim()) return null;
+  const keyword = normalizeLaunchKeyword(value);
+  if (!keyword) {
+    throw new LocationsStoreError(
+      "Use letters, numbers, or hyphens for the launch keyword.",
+      "INVALID_REQUEST"
+    );
+  }
+  return keyword;
+}
+
+async function assertLinkedPlace(
+  placeId: string,
+  teamId: string,
+  linkedPlaceId: string
+): Promise<void> {
+  if (linkedPlaceId === placeId) {
+    throw new LocationsStoreError(
+      "A zone cannot open the place it is already in.",
+      "INVALID_REQUEST"
+    );
+  }
+  const supabase = client();
+  const { data, error } = await supabase
+    .from(LOCATIONS_TABLES.places)
+    .select("id, team_id")
+    .eq("id", linkedPlaceId)
+    .maybeSingle();
+  if (error) {
+    throw new LocationsStoreError(error.message, "PLACE_GET_FAILED");
+  }
+  if (!data || data.team_id !== teamId) {
+    throw new LocationsStoreError("Linked place not found", "PLACE_NOT_FOUND");
+  }
 }
 
 export type ZoneItemRow = ZoneItemInput & { id: string };
@@ -1663,6 +1755,7 @@ export async function resolveItem(input: {
     if (type === "aisle") return `Aisle ${label}`;
     if (type === "section") return `${label} section`;
     if (type === "shelf") return `${label} shelf`;
+    if (type === "shop" || type === "facility") return label;
     return `${type} ${label}`.trim();
   }
 
