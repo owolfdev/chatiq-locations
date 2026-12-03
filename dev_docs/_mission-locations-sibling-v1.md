@@ -96,6 +96,16 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 
 ## 4) Progress Log
 
+### 2026-12-04 — A yes accepts the visit button
+
+**What changed:** After the bot asks to visit one shop, yes sends that shop's `visit:` command. A LINE button labeled Visit does the same. Inside the shop, yes after "Would you like to go back?" sends `visit:exit`.
+
+**Next:** On a mall bot with a gourmet route, ask to shop at Gourmet, say yes, then ask to go back.
+
+```text
+chatiq: [###################_] ~98% -> Smoke yes into a linked shop and back
+```
+
 ### 2026-12-04 — Shoppers are offered a visit, not a demo command
 
 **What changed:** `visit:` and `shop:` open the same bot as `demo:`. The directory a shopper reads no longer prints the command. A locations bot whose place has linked shops is told those shop names and keywords, and to ask before a switch. A locations bot with no linked shops does not get that note.
