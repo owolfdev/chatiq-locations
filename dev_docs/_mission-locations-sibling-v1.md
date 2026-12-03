@@ -96,6 +96,17 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 
 ## 4) Progress Log
 
+### 2026-12-04 — A zone picks a visit route the bot already has
+
+**What changed:** The place mapper no longer asks for a linked place or a typed launch keyword. A zone chooses a keyword from the visit routes on the bot bound to that place. In ChatIQ those routes are labeled Visit routes, and the commands are `demo:`, `visit:`, and `shop:`.
+
+**Next:** On the mall bot, confirm Visit routes lists gourmet, then pick that route on the Gourmet zone and ask to visit.
+
+```text
+chatiq: [###################_] ~98% -> Pick gourmet from the bot's visit routes
+chatiq-locations: [###################_] ~98% -> Pick gourmet from the bot's visit routes
+```
+
 ### 2026-12-04 — A yes accepts the visit button
 
 **What changed:** After the bot asks to visit one shop, yes sends that shop's `visit:` command. A LINE button labeled Visit does the same. Inside the shop, yes after "Would you like to go back?" sends `visit:exit`.

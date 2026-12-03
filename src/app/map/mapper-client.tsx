@@ -136,6 +136,9 @@ type Props = {
   initialZones: ZoneListRow[];
   layoutVersionId: string | null;
   places: Array<{ id: string; name: string }>;
+  visitRoutes: Array<{ keyword: string; targetName: string }>;
+  visitRoutesEnabled: boolean;
+  visitRoutesNote: string | null;
   sessionUploads: boolean;
 };
 
@@ -151,7 +154,6 @@ export function MapperClient(props: Props) {
   const [zoneNote, setZoneNote] = useState("");
   const [zonePlacement, setZonePlacement] = useState("");
   const [zoneCategory, setZoneCategory] = useState("");
-  const [linkedPlaceId, setLinkedPlaceId] = useState("");
   const [launchKeyword, setLaunchKeyword] = useState("");
   const [zoneLocation, setZoneLocation] = useState<{
     latitude: number;
@@ -266,7 +268,6 @@ export function MapperClient(props: Props) {
     setZoneNote(z.near_landmark || "");
     setZonePlacement(z.placement_note || "");
     setZoneCategory(z.category || "");
-    setLinkedPlaceId(z.linked_place_id || "");
     setLaunchKeyword(z.launch_keyword || "");
     setZoneLocation(
       z.latitude != null && z.longitude != null
@@ -290,7 +291,6 @@ export function MapperClient(props: Props) {
         zoneNote.trim() ||
         zonePlacement.trim() ||
         zoneCategory.trim() ||
-        linkedPlaceId ||
         launchKeyword.trim() ||
         zoneLocation ||
         summaryInput.trim()
@@ -305,7 +305,6 @@ export function MapperClient(props: Props) {
     setZoneNote("");
     setZonePlacement("");
     setZoneCategory("");
-    setLinkedPlaceId("");
     setLaunchKeyword("");
     setZoneLocation(null);
     setInspectId(null);
@@ -415,7 +414,6 @@ export function MapperClient(props: Props) {
           near_landmark: note,
           placement_note: zonePlacement,
           category: zoneCategory,
-          linked_place_id: linkedPlaceId,
           launch_keyword: launchKeyword,
           ...(!keepExistingPin && zoneLocation ? { location: zoneLocation } : {}),
         });
@@ -1221,35 +1219,33 @@ export function MapperClient(props: Props) {
           />
         </label>
         <label style={{ ...label, marginTop: 10 }}>
-          Linked place
+          Visit route
           <select
-            value={linkedPlaceId}
-            onChange={(e) => setLinkedPlaceId(e.target.value)}
-            aria-label="Linked place"
+            value={launchKeyword}
+            onChange={(e) => setLaunchKeyword(e.target.value)}
+            aria-label="Visit route"
             style={{ ...input, width: "100%", marginTop: 6 }}
           >
             <option value="">None</option>
-            {props.places
-              .filter((place) => place.id !== props.placeId)
-              .map((place) => (
-                <option key={place.id} value={place.id}>
-                  {place.name}
-                </option>
-              ))}
+            {props.visitRoutes.map((route) => (
+              <option key={route.keyword} value={route.keyword}>
+                {route.keyword} — {route.targetName}
+              </option>
+            ))}
+            {launchKeyword &&
+            !props.visitRoutes.some((route) => route.keyword === launchKeyword) ? (
+              <option value={launchKeyword}>{launchKeyword} — not on this bot</option>
+            ) : null}
           </select>
         </label>
-        <label style={{ ...label, marginTop: 10 }}>
-          Launch keyword
-          <input
-            value={launchKeyword}
-            onChange={(e) => setLaunchKeyword(e.target.value)}
-            placeholder="gourmet"
-            aria-label="Launch keyword"
-            style={{ ...input, width: "100%", marginTop: 6 }}
-          />
-        </label>
         <p style={hint}>
-          The keyword matches a demo route on this bot. Shoppers are offered a visit. They do not see the command.
+          {props.visitRoutesNote
+            ? props.visitRoutesNote
+            : props.visitRoutes.length === 0
+              ? "This bot has no visit routes yet. Add a keyword and target bot under Visit routes in ChatIQ."
+              : props.visitRoutesEnabled
+                ? "Pick a route from this place's bot. The assistant offers that visit. Shoppers do not see the command."
+                : "Pick a route from this place's bot. Turn Visit routes on in ChatIQ or the command is ignored."}
         </p>
         <div style={stepBlock}>
           <div style={stepHead}>

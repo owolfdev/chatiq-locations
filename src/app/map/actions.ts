@@ -336,9 +336,7 @@ export async function saveMapperZone(input: {
   placement_note?: string | null;
   /** Directory group, such as Clothing. Empty clears it. */
   category?: string | null;
-  /** Another place this zone opens. Empty clears it. */
-  linked_place_id?: string | null;
-  /** demo: keyword for the linked place. Empty clears it. */
+  /** A visit-route keyword from this place's bot. Empty clears it. */
   launch_keyword?: string | null;
   /** Captured while standing in the zone. Omit to leave a stored pin unchanged. */
   location?: ZoneLocation | null;
@@ -363,7 +361,6 @@ export async function saveMapperZone(input: {
       near_landmark: input.near_landmark ?? "",
       placement_note: input.placement_note ?? "",
       category: input.category ?? "",
-      linked_place_id: input.linked_place_id ?? "",
       launch_keyword: input.launch_keyword ?? "",
       location: input.location,
     });

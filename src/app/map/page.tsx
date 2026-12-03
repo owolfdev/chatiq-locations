@@ -4,6 +4,7 @@ import {
   getMapperSessionSecret,
   readMapperSession,
 } from "@/lib/auth/mapper-session";
+import { loadHostVisitRoutes } from "@/lib/chatiq/visit-routes";
 import { readableStoreError } from "@/lib/supabase/errors";
 import { getPlace, listPlacesForTeam, listZonesForPlace } from "@/lib/supabase/store";
 import { MapperClient } from "./mapper-client";
@@ -52,6 +53,16 @@ export default async function MapPage({ searchParams }: Props) {
     const places = session
       ? await listPlacesForTeam({ team_id: session.team_id })
       : [];
+    const hostRoutes = place.primary_bot_id
+      ? await loadHostVisitRoutes({
+          teamId: place.team_id,
+          botId: place.primary_bot_id,
+        })
+      : {
+          routes: [],
+          enabled: false,
+          error: "Bind a bot to this place in ChatIQ to choose a visit route.",
+        };
 
     return (
       <main
@@ -70,6 +81,9 @@ export default async function MapPage({ searchParams }: Props) {
           initialZones={zones}
           layoutVersionId={layout_version_id}
           places={places.map((row) => ({ id: row.id, name: row.name }))}
+          visitRoutes={hostRoutes.routes}
+          visitRoutesEnabled={hostRoutes.enabled}
+          visitRoutesNote={hostRoutes.error}
           sessionUploads={Boolean(session)}
         />
       </main>
