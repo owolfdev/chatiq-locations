@@ -11,15 +11,41 @@ export type DirectoryZone = {
   launch_keyword: string | null;
 };
 
-/** demo:gourmet and "gourmet" both become gourmet. */
+/** demo:gourmet, visit:gourmet, and "gourmet" all become gourmet. exit is reserved. */
 export function normalizeLaunchKeyword(
   value: string | null | undefined
 ): string | null {
   if (typeof value !== "string") return null;
-  const keyword = value.trim().toLowerCase().replace(/^demo:/, "");
-  if (!keyword) return null;
+  const keyword = value
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:demo|visit|shop):/, "");
+  if (!keyword || keyword === "exit") return null;
   if (!/^[a-z0-9_-]+$/.test(keyword)) return null;
   return keyword;
+}
+
+export type VisitablePlace = {
+  name: string;
+  keyword: string;
+};
+
+/** Shops a shopper can be offered. The directory text itself stays free of the command. */
+export function listVisitablePlaces(
+  zones: readonly DirectoryZone[]
+): VisitablePlace[] {
+  const places: VisitablePlace[] = [];
+  const seen = new Set<string>();
+  for (const zone of [...zones].sort(compareZones)) {
+    const keyword = normalizeLaunchKeyword(zone.launch_keyword);
+    if (!keyword || seen.has(keyword)) continue;
+    seen.add(keyword);
+    places.push({
+      name: formatZoneWhere(zone.zone_type, zone.zone_label),
+      keyword,
+    });
+  }
+  return places;
 }
 
 function directoryLine(zone: DirectoryZone): string {
@@ -28,15 +54,12 @@ function directoryLine(zone: DirectoryZone): string {
   if (here) parts.push(here);
   const place = zone.placement_note?.trim() || "";
   if (place) parts.push(place);
-  const keyword = normalizeLaunchKeyword(zone.launch_keyword);
-  let line = parts.join(" - ");
-  if (keyword) line += ` - demo:${keyword}`;
-  return line;
+  return parts.join(" - ");
 }
 
 /**
  * Flat when no zone has a category. Grouped when any zone does.
- * A launch keyword is printed as demo:keyword.
+ * Launch keywords stay off this text. listVisitablePlaces carries them.
  */
 export function formatPlaceDirectory(zones: readonly DirectoryZone[]): string {
   const rows = [...zones].sort(compareZones);

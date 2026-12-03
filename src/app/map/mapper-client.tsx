@@ -1249,7 +1249,7 @@ export function MapperClient(props: Props) {
           />
         </label>
         <p style={hint}>
-          The keyword opens the linked place. The shopper sends demo:keyword, and that keyword must already be on this bot.
+          The keyword matches a demo route on this bot. Shoppers are offered a visit. They do not see the command.
         </p>
         <div style={stepBlock}>
           <div style={stepHead}>

@@ -96,6 +96,17 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 
 ## 4) Progress Log
 
+### 2026-12-04 — Shoppers are offered a visit, not a demo command
+
+**What changed:** `visit:` and `shop:` open the same bot as `demo:`. The directory a shopper reads no longer prints the command. A locations bot whose place has linked shops is told those shop names and keywords, and to ask before a switch. A locations bot with no linked shops does not get that note.
+
+**Next:** A yes or a Visit button should send `visit:gourmet`. Coming back should send `visit:exit`.
+
+```text
+chatiq-locations: [###################_] ~97% -> Yes or a Visit button sends visit:gourmet
+chatiq: [###################_] ~97% -> Yes or a Visit button sends visit:gourmet
+```
+
 ### 2026-12-03 — A place has a directory
 
 **What changed:** The mapper says place. A zone can be a shop or a facility. A place and a zone can have a category. Asking what is here prints the published zones: a flat aisle list, or groups such as Clothing when a zone has a category. A zone can point at another place and show demo:keyword. Sending that keyword still uses the existing demo switch.

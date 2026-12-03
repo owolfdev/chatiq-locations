@@ -1,5 +1,9 @@
 import { buildAisleCategoryLines } from "../zones/aisle-categories";
-import { formatPlaceDirectory, normalizeLaunchKeyword } from "../zones/directory";
+import {
+  formatPlaceDirectory,
+  listVisitablePlaces,
+  normalizeLaunchKeyword,
+} from "../zones/directory";
 import { compareZones } from "../zones/zone-order";
 import { parseZoneNumberQuery, zoneLabelNumber } from "../zones/zone-query";
 
@@ -1073,6 +1077,7 @@ export async function listZonesForPlace(place_id: string): Promise<{
 /** Published zones, grouped when any zone has a category. */
 export async function getPlaceDirectory(place_id: string): Promise<{
   directory: string;
+  visits: Array<{ name: string; keyword: string }>;
 }> {
   const { zones } = await listZonesForPlace(place_id);
   const supabase = client();
@@ -1086,9 +1091,11 @@ export async function getPlaceDirectory(place_id: string): Promise<{
     throw new LocationsStoreError(error.message, "DIRECTORY_FAILED");
   }
   const published = new Set((pubs || []).map((row) => row.zone_id as string));
+  const rows = zones.filter((zone) => published.has(zone.id));
   return {
-    directory: formatPlaceDirectory(zones.filter((zone) => published.has(zone.id))) ||
-      "Nothing is published here yet.",
+    directory:
+      formatPlaceDirectory(rows) || "Nothing is published here yet.",
+    visits: listVisitablePlaces(rows),
   };
 }
 
@@ -1097,7 +1104,9 @@ function readLaunchKeyword(value: string | null): string | null {
   const keyword = normalizeLaunchKeyword(value);
   if (!keyword) {
     throw new LocationsStoreError(
-      "Use letters, numbers, or hyphens for the launch keyword.",
+      value.trim().toLowerCase().replace(/^(?:demo|visit|shop):/, "") === "exit"
+        ? "exit is reserved. Choose another launch keyword."
+        : "Use letters, numbers, or hyphens for the launch keyword.",
       "INVALID_REQUEST"
     );
   }
