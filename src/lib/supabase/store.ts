@@ -394,19 +394,10 @@ export async function listPlacesForBot(input: {
   team_id?: string;
 }): Promise<PlaceRow[]> {
   const supabase = client();
-  const { data: links, error: linkError } = await supabase
+  const linksQuery = supabase
     .from(LOCATIONS_TABLES.placeBots)
     .select("place_id")
     .eq("bot_id", input.bot_id);
-
-  if (linkError) {
-    throw new LocationsStoreError(linkError.message, "PLACES_LIST_FAILED");
-  }
-
-  const idSet = new Set<string>(
-    (links || []).map((r) => r.place_id as string)
-  );
-
   let primaryQuery = supabase
     .from(LOCATIONS_TABLES.places)
     .select(PLACE_COLUMNS)
@@ -414,10 +405,19 @@ export async function listPlacesForBot(input: {
     .eq("primary_bot_id", input.bot_id);
   if (input.team_id) primaryQuery = primaryQuery.eq("team_id", input.team_id);
 
-  const { data: primary, error: primaryError } = await primaryQuery;
+  const [
+    { data: links, error: linkError },
+    { data: primary, error: primaryError },
+  ] = await Promise.all([linksQuery, primaryQuery]);
+  if (linkError) {
+    throw new LocationsStoreError(linkError.message, "PLACES_LIST_FAILED");
+  }
   if (primaryError) {
     throw new LocationsStoreError(primaryError.message, "PLACES_LIST_FAILED");
   }
+  const idSet = new Set<string>(
+    (links || []).map((r) => r.place_id as string)
+  );
   for (const row of primary || []) idSet.add(row.id as string);
 
   if (idSet.size === 0) return [];
@@ -1036,9 +1036,9 @@ export type ZoneListRow = ZoneRow & {
   item_count: number;
 };
 
-export async function listZonesForPlace(place_id: string): Promise<{
+async function listActiveZonesForPlace(place_id: string): Promise<{
   layout_version_id: string | null;
-  zones: ZoneListRow[];
+  zones: ZoneRow[];
 }> {
   const supabase = client();
   const { data: layout } = await supabase
@@ -1053,17 +1053,29 @@ export async function listZonesForPlace(place_id: string): Promise<{
 
   const { data: zones, error } = await supabase
     .from(LOCATIONS_TABLES.zones)
-    .select(
-      ZONE_COLUMNS
-    )
+    .select(ZONE_COLUMNS)
     .eq("layout_version_id", layout.id)
     .eq("is_active", true);
   if (error) {
     throw new LocationsStoreError(error.message, "ZONES_LIST_FAILED");
   }
+  return {
+    layout_version_id: layout.id as string,
+    zones: (zones || []) as ZoneRow[],
+  };
+}
 
+export async function listZonesForPlace(place_id: string): Promise<{
+  layout_version_id: string | null;
+  zones: ZoneListRow[];
+}> {
+  const { layout_version_id, zones } = await listActiveZonesForPlace(place_id);
+  if (!layout_version_id) {
+    return { layout_version_id: null, zones: [] };
+  }
+  const supabase = client();
   const rows: ZoneListRow[] = [];
-  for (const z of (zones || []) as ZoneRow[]) {
+  for (const z of zones) {
     const { count } = await supabase
       .from(LOCATIONS_TABLES.zoneItems)
       .select("id", { count: "exact", head: true })
@@ -1071,7 +1083,7 @@ export async function listZonesForPlace(place_id: string): Promise<{
     rows.push({ ...z, item_count: count || 0 });
   }
   rows.sort(compareZones);
-  return { layout_version_id: layout.id as string, zones: rows };
+  return { layout_version_id, zones: rows };
 }
 
 /** Published zones, grouped when any zone has a category. */
@@ -1079,14 +1091,16 @@ export async function getPlaceDirectory(place_id: string): Promise<{
   directory: string;
   visits: Array<{ name: string; keyword: string }>;
 }> {
-  const { zones } = await listZonesForPlace(place_id);
   const supabase = client();
-  const { data: pubs, error } = await supabase
-    .from(LOCATIONS_TABLES.zonePublications)
-    .select("zone_id")
-    .eq("place_id", place_id)
-    .eq("is_current", true)
-    .eq("publication_status", "published");
+  const [{ zones }, { data: pubs, error }] = await Promise.all([
+    listActiveZonesForPlace(place_id),
+    supabase
+      .from(LOCATIONS_TABLES.zonePublications)
+      .select("zone_id")
+      .eq("place_id", place_id)
+      .eq("is_current", true)
+      .eq("publication_status", "published"),
+  ]);
   if (error) {
     throw new LocationsStoreError(error.message, "DIRECTORY_FAILED");
   }
