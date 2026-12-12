@@ -92,6 +92,14 @@ Operators map a store **organically** (place → zones/items anytime, multi-agen
 
 Geo place pick · recipe shopping · field-level review UI · native App Store client · AR measure tools · ERP live stock.
 
+## Location groups (migration applied 2026-12-12; code rollout open)
+
+[`dev_docs/location-groups.md`](./dev_docs/location-groups.md) — one primary place per bot, optional group of sister places, explicit group lookup over published item maps. Linked database migration applied and verified; code deploy and live smoke remain. Live stock remains separate.
+
+```text
+chatiq-locations: group lookup: [##################__] ~90% -> deploy and cross-group smoke
+```
+
 ## Progress snapshot
 
 ```text

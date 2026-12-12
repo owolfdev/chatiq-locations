@@ -3,6 +3,7 @@
  * Leading `_locations_` keeps them sorted together in the dashboard.
  */
 export const LOCATIONS_TABLES = {
+  groups: "_locations_groups",
   places: "_locations_places",
   placeBots: "_locations_place_bots",
   placeLayoutVersions: "_locations_place_layout_versions",

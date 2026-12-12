@@ -1,4 +1,5 @@
 import { buildAisleCategoryLines } from "../zones/aisle-categories";
+import { canSearchFromPlace, placesInGroup } from "../groups/access";
 import {
   formatPlaceDirectory,
   listVisitablePlaces,
@@ -41,6 +42,7 @@ function asString(value: unknown): string | null {
 export type PlaceRow = {
   id: string;
   team_id: string;
+  group_id: string | null;
   primary_bot_id: string | null;
   name: string;
   address: string | null;
@@ -53,7 +55,70 @@ export type PlaceRow = {
 };
 
 const PLACE_COLUMNS =
-  "id, team_id, primary_bot_id, name, address, phone, website, contact, notes, category, is_active";
+  "id, team_id, group_id, primary_bot_id, name, address, phone, website, contact, notes, category, is_active";
+
+export type LocationGroupRow = {
+  id: string;
+  team_id: string;
+  name: string;
+};
+
+export async function listLocationGroups(team_id: string): Promise<LocationGroupRow[]> {
+  const { data, error } = await client()
+    .from(LOCATIONS_TABLES.groups)
+    .select("id, team_id, name")
+    .eq("team_id", team_id)
+    .order("name");
+  if (error) throw new LocationsStoreError(error.message, "GROUPS_LIST_FAILED");
+  return (data || []) as LocationGroupRow[];
+}
+
+export async function createLocationGroup(input: {
+  team_id: string;
+  name: string;
+}): Promise<LocationGroupRow> {
+  const name = input.name.trim();
+  if (!name || name.length > 120) {
+    throw new LocationsStoreError("Group name must be 1–120 characters", "INVALID_REQUEST");
+  }
+  const { data, error } = await client()
+    .from(LOCATIONS_TABLES.groups)
+    .insert({ team_id: input.team_id, name })
+    .select("id, team_id, name")
+    .single();
+  if (error || !data) {
+    throw new LocationsStoreError(error?.message || "Could not create group", "GROUP_CREATE_FAILED");
+  }
+  return data as LocationGroupRow;
+}
+
+export async function assignPlaceToGroup(input: {
+  team_id: string;
+  place_id: string;
+  group_id: string | null;
+}): Promise<PlaceRow> {
+  if (input.group_id) {
+    const { data: group, error: groupError } = await client()
+      .from(LOCATIONS_TABLES.groups)
+      .select("id")
+      .eq("id", input.group_id)
+      .eq("team_id", input.team_id)
+      .maybeSingle();
+    if (groupError || !group) {
+      throw new LocationsStoreError("Group is not on this team", "FORBIDDEN");
+    }
+  }
+  const { data, error } = await client()
+    .from(LOCATIONS_TABLES.places)
+    .update({ group_id: input.group_id, updated_at: new Date().toISOString() })
+    .eq("id", input.place_id)
+    .eq("team_id", input.team_id)
+    .select(PLACE_COLUMNS)
+    .maybeSingle();
+  if (error) throw new LocationsStoreError(error.message, "GROUP_ASSIGN_FAILED");
+  if (!data) throw new LocationsStoreError("Place is not on this team", "FORBIDDEN");
+  return data as PlaceRow;
+}
 
 const ZONE_COLUMNS =
   "id, team_id, place_id, layout_version_id, zone_type, zone_label, zone_description, near_landmark, placement_note, category, linked_place_id, launch_keyword, latitude, longitude, location_accuracy_m, is_active";
@@ -1955,6 +2020,151 @@ export async function resolveItem(input: {
     ...(aisleSheet.truncated ? { aisle_categories_truncated: true } : {}),
     promotions,
   };
+}
+
+/** Explicit cross-branch lookup. Never used by the local place resolver. */
+export async function resolveGroupItem(input: {
+  team_id: string;
+  bot_id: string;
+  place_id: string;
+  item_query: string;
+}): Promise<{
+  group_id: string;
+  group_name: string;
+  origin_place_id: string;
+  matches: Array<{
+    place_id: string;
+    place_name: string;
+    zone_id: string;
+    where: string;
+    matched_name: string;
+  }>;
+  truncated: boolean;
+  availability: "not_checked";
+}> {
+  const query = input.item_query.trim();
+  if (!query || query.length > 200) {
+    throw new LocationsStoreError("Item query must be 1–200 characters", "INVALID_REQUEST");
+  }
+  const origin = await getPlace(input.place_id);
+  const bound = await listPlacesForBot({ bot_id: input.bot_id, team_id: input.team_id });
+  if (!canSearchFromPlace(origin, input.team_id, bound.map((place) => place.id))) {
+    if (origin.team_id !== input.team_id || !origin.is_active || !bound.some((place) => place.id === origin.id)) {
+      throw new LocationsStoreError("Bot is not bound to this active place on this team", "FORBIDDEN");
+    }
+    throw new LocationsStoreError("This place has no location group", "GROUP_NOT_ASSIGNED");
+  }
+  const groupId = origin.group_id!;
+
+  const supabase = client();
+  const { data: group, error: groupError } = await supabase
+    .from(LOCATIONS_TABLES.groups)
+    .select("id, name")
+    .eq("id", groupId)
+    .eq("team_id", input.team_id)
+    .single();
+  if (groupError || !group) {
+    throw new LocationsStoreError("Location group is unavailable", "GROUP_NOT_FOUND");
+  }
+  const { data: places, error: placesError } = await supabase
+    .from(LOCATIONS_TABLES.places)
+    .select("id, name, team_id, group_id, is_active")
+    .eq("team_id", input.team_id)
+    .eq("group_id", groupId)
+    .eq("is_active", true);
+  if (placesError) throw new LocationsStoreError(placesError.message, "GROUP_SEARCH_FAILED");
+  const placeById = new Map(placesInGroup(places || [], input.team_id, groupId)
+    .map((place) => [place.id as string, place.name as string]));
+  const placeIds = [...placeById.keys()];
+  const empty = {
+    group_id: groupId,
+    group_name: group.name as string,
+    origin_place_id: origin.id,
+    matches: [] as Array<{
+      place_id: string;
+      place_name: string;
+      zone_id: string;
+      where: string;
+      matched_name: string;
+    }>,
+    truncated: false,
+    availability: "not_checked" as const,
+  };
+  if (placeIds.length === 0) return empty;
+
+  type Publication = { place_id: string; zone_id: string; items_snapshot: unknown };
+  const publications: Publication[] = [];
+  const pageSize = 500;
+  const maxPublications = 5000;
+  for (let offset = 0; offset < maxPublications; offset += pageSize) {
+    const { data, error } = await supabase
+      .from(LOCATIONS_TABLES.zonePublications)
+      .select("place_id, zone_id, items_snapshot")
+      .in("place_id", placeIds)
+      .eq("is_current", true)
+      .eq("publication_status", "published")
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new LocationsStoreError(error.message, "GROUP_SEARCH_FAILED");
+    publications.push(...((data || []) as Publication[]));
+    if ((data || []).length < pageSize) break;
+    if (offset + pageSize >= maxPublications) {
+      throw new LocationsStoreError("Location group map is too large to search safely", "GROUP_SEARCH_LIMIT");
+    }
+  }
+
+  const found: Array<{ place_id: string; zone_id: string; matched_name: string }> = [];
+  let truncated = false;
+  for (const pub of publications) {
+    if (!placeById.has(pub.place_id) || !Array.isArray(pub.items_snapshot)) continue;
+    for (const item of pub.items_snapshot) {
+      if (!item || typeof item !== "object") continue;
+      const row = item as { canonical_name?: unknown; raw_label?: unknown; brand?: unknown };
+      const name = asString(row.canonical_name) || asString(row.raw_label);
+      if (!name) continue;
+      const brand = asString(row.brand) || "";
+      if (!textMatchesQuery(`${name} ${brand}`, query)) continue;
+      if (found.length >= 100) {
+        truncated = true;
+        break;
+      }
+      found.push({
+        place_id: pub.place_id,
+        zone_id: pub.zone_id,
+        matched_name: brand && !normalizeSearchText(name).includes(normalizeSearchText(brand))
+          ? `${brand} ${name}`
+          : name,
+      });
+    }
+    if (truncated) break;
+  }
+  if (found.length === 0) return { ...empty, truncated };
+
+  const zoneIds = [...new Set(found.map((row) => row.zone_id))];
+  const { data: zones, error: zonesError } = await supabase
+    .from(LOCATIONS_TABLES.zones)
+    .select("id, place_id, zone_type, zone_label")
+    .in("id", zoneIds);
+  if (zonesError) throw new LocationsStoreError(zonesError.message, "GROUP_SEARCH_FAILED");
+  const zoneById = new Map((zones || []).map((zone) => [zone.id as string, zone]));
+  const matches = found.flatMap((row) => {
+    const zone = zoneById.get(row.zone_id);
+    if (!zone || zone.place_id !== row.place_id) return [];
+    const type = String(zone.zone_type || "zone").trim().toLowerCase();
+    const label = String(zone.zone_label || "").trim();
+    const where = /^aisle\b/i.test(label)
+      ? label
+      : type === "aisle"
+        ? `Aisle ${label}`
+        : type === "section"
+          ? `${label} section`
+          : type === "shelf"
+            ? `${label} shelf`
+            : label;
+    return [{ ...row, place_name: placeById.get(row.place_id)!, where }];
+  });
+  matches.sort((a, b) => a.place_name.localeCompare(b.place_name));
+  return { ...empty, matches, truncated };
 }
 
 export async function getPlaceMap(place_id: string): Promise<{

@@ -9,6 +9,7 @@
     "start": "next start -p 3004",
     "lint": "eslint . --ext .ts,.tsx --max-warnings 0 || true",
     "typecheck": "tsc --noEmit",
+    "test:groups": "node --experimental-strip-types --test tests/group-access.test.mjs",
     "smoke:organic": "node scripts/smoke-organic.mjs",
     "import:chatiq": "node scripts/import-from-chatiq.mjs"
   },

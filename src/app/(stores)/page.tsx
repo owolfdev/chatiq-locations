@@ -64,6 +64,9 @@ export default async function HomePage() {
         <NewStoreForm />
       </div>
       <p style={{ marginTop: 24 }}>
+        <a href="/groups">Manage location groups</a>
+      </p>
+      <p style={{ marginTop: 24 }}>
         <a href="/api/auth/logout">Sign out</a>
       </p>
     </main>

@@ -2,6 +2,8 @@ import { LOCATIONS_API_CONTRACT_VERSION } from "@/lib/contract";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   activateLayout,
+  assignPlaceToGroup,
+  createLocationGroup,
   createLayout,
   createPlace,
   getCoverage,
@@ -11,9 +13,11 @@ import {
   bindBotToPlace,
   listPlacesForBot,
   listPlacesForTeam,
+  listLocationGroups,
   LocationsStoreError,
   publishZone,
   resolveItem,
+  resolveGroupItem,
   setZoneItems,
   updatePlace,
   upsertZone,
@@ -81,6 +85,16 @@ function requireTeamId(
   return teamId;
 }
 
+function requireActorTeamId(req: LocationsCommandExecuteRequest): string {
+  const teamId = req.actor?.team_id?.trim();
+  if (!teamId) throw new LocationsStoreError("Actor team_id required", "INVALID_REQUEST");
+  const slotTeam = slotString(req.slots, "team_id");
+  if (slotTeam && slotTeam !== teamId) {
+    throw new LocationsStoreError("Team mismatch", "FORBIDDEN");
+  }
+  return teamId;
+}
+
 function parseItems(raw: unknown): ZoneItemInput[] {
   if (!Array.isArray(raw)) return [];
   const out: ZoneItemInput[] = [];
@@ -139,6 +153,49 @@ export async function executeLocationsCommand(
     let data: Record<string, unknown>;
 
     switch (command) {
+      case "groups.list": {
+        const team_id = requireActorTeamId(req);
+        if (req.actor?.kind !== "staff") {
+          throw new LocationsStoreError("Staff access required", "FORBIDDEN");
+        }
+        data = { groups: await listLocationGroups(team_id) };
+        break;
+      }
+      case "group.create": {
+        const team_id = requireActorTeamId(req);
+        if (req.actor?.kind !== "staff") {
+          throw new LocationsStoreError("Staff access required", "FORBIDDEN");
+        }
+        const name = slotString(slots, "name");
+        if (!name) throw new LocationsStoreError("name required", "INVALID_REQUEST");
+        data = { group: await createLocationGroup({ team_id, name }) };
+        break;
+      }
+      case "group.assign_place": {
+        const team_id = requireActorTeamId(req);
+        if (req.actor?.kind !== "staff") {
+          throw new LocationsStoreError("Staff access required", "FORBIDDEN");
+        }
+        const place_id = slotString(slots, "place_id");
+        if (!place_id) throw new LocationsStoreError("place_id required", "INVALID_REQUEST");
+        data = { place: await assignPlaceToGroup({
+          team_id,
+          place_id,
+          group_id: slotString(slots, "group_id"),
+        }) };
+        break;
+      }
+      case "map.resolve_group_item": {
+        const team_id = requireActorTeamId(req);
+        const bot_id = req.actor?.bot_id?.trim();
+        const place_id = slotString(slots, "place_id");
+        const item_query = slotString(slots, "item_query");
+        if (!bot_id || !place_id || !item_query) {
+          throw new LocationsStoreError("bot_id, place_id and item_query required", "INVALID_REQUEST");
+        }
+        data = await resolveGroupItem({ team_id, bot_id, place_id, item_query });
+        break;
+      }
       case "place.create": {
         const team_id = requireTeamId(req);
         const name = slotString(slots, "name");

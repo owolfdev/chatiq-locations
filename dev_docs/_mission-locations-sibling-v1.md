@@ -21,7 +21,7 @@ Owner: Engineering
 
 ## Resume here (next session)
 
-**Next action (2026-12-03):** Apply `supabase/migrations/20261203000000_place_directory.sql` in the SQL editor. Then ask the Gourmet demo what is here. The reply should list the published aisles. A mall zone with a category groups under that heading, and a launch keyword prints as demo:keyword.
+**Next action (2026-12-12):** Deploy the location-group code after pushing both repos, then smoke local-only and same-group search. The linked database has the group schema. The older `20261203000000_place_directory.sql` columns are present even though that version is absent from remote migration history; reconcile the older shared-database history before any blanket `db push`.
 
 ChatIQ env: `LOCATIONS_RUNTIME=sibling`, URL, token (Open mapper passes `access_token`). Sibling: `OPENAI_API_KEY`, same service/mapper token.
 
@@ -95,6 +95,28 @@ ChatIQ’s core mission is multilingual chat, channels, and bot runtime. Locatio
 - Requiring complete floor plans before any shopper answer
 
 ## 4) Progress Log
+
+### 2026-12-12 — Group schema applied to linked database
+
+**What changed:** Applied only `20261212000000_location_groups.sql` inside a transaction through `supabase db query --linked`. Read-only checks confirmed `_locations_groups`, `_locations_places.group_id`, the same-team FK, and the group-name index. Recorded that one version as applied in Supabase history. Did not replay or alter older migration versions; this shared database has manually applied Locations schema alongside booking migrations.
+
+**Next:** Commit/push and deploy the two codebases only on explicit request, then run live branch-isolation smoke. Do not run blanket `db push` until history differences are reconciled.
+
+```text
+chatiq-locations: group lookup: [##################__] ~90% -> deploy + live branch isolation smoke
+chatiq: group routing:          [#################___] ~85% -> deploy + live dialog smoke
+```
+
+### 2026-12-12 — Location groups and explicit cross-branch lookup
+
+**What changed:** Added team-owned location groups, one optional group per place, mapper group management, and `map.resolve_group_item`. A group search derives scope from the bot's bound place and returns only published item locations with branch names. ChatIQ exposes the group tool only for an explicit request or a yes after an offer; ordinary local lookup still uses `map.resolve_item`. This does not claim stock availability.
+
+**Next:** Apply `20261212000000_location_groups.sql` before deploying either repo, then smoke same-group results, other-group exclusion, and local-only answers with real places. See [`location-groups.md`](./location-groups.md).
+
+```text
+chatiq-locations: group lookup: [################____] ~80% -> migration + live branch isolation smoke
+chatiq: group routing:          [#################___] ~85% -> deploy + live dialog smoke
+```
 
 ### 2026-12-04 — A zone picks a visit route the bot already has
 
